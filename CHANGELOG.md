@@ -5,7 +5,7 @@ Format: **Added / Changed / Fixed / Removed**
 
 ---
 
-## [Unreleased]
+## [0.6.1] – 2026-12-21
 ### Added
 - D&D 5e: attack stunts roll one of the actor's real attacks, weaknesses work, and a failed risky stunt applies prone.
 - Rider prompt offers a list of common riders, with free text as an option.
