@@ -1,4 +1,5 @@
 import { MODULE_ID, FLAGS } from "../constants.js";
+import { getDialogV1 } from "../compat.js";
 
 let _poolDialogInstance = null;
 
@@ -9,6 +10,7 @@ export async function openPoolConfig() {
     _poolDialogInstance = null;
   }
 
+  if (!game.user?.isGM) return;
   const combat = game.combat;
   if (!combat) return ui.notifications?.warn(game.i18n.localize("CCS.Notify.NoCombat"));
 
@@ -26,7 +28,7 @@ export async function openPoolConfig() {
     <p>${game.i18n.localize("CCS.UI.PoolDescription")}</p>
   `;
 
-  const dlg = new Dialog({
+  const dlg = new (getDialogV1())({
     title: game.i18n.localize("CCS.UI.CinematicPool"),
     content,
     buttons: {

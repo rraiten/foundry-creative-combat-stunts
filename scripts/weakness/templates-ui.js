@@ -1,7 +1,8 @@
 import { getWeaknessTemplates, setWeaknessTemplates } from "./logic.js";
 import { MODULE_ID } from "../constants.js";
+import { FormApplicationV1 } from "../compat.js";
 
-export class CCSWeaknessTemplatesManager extends FormApplication {
+export class CCSWeaknessTemplatesManager extends FormApplicationV1 {
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
       id: "ccs-weakness-templates-manager",

@@ -97,6 +97,11 @@ export async function rollAsStrike(ctx) {
     if (isSpellAttack) ctx.rollLabel = game.i18n.localize("CCS.UI.SpellAttack");
   }
 
+  // Weaknesses can match on the weapon's traits as well as the traits declared for the stunt
+  if (isAttack && !isSpellAttack) {
+    ctx.traits = [...(ctx.traits ?? []), ...(strike?.item?.system?.traits?.value ?? [])];
+  }
+
   // 3) Build modifier descriptors (pure logic) then instantiate Mod objects
   const targetAC = Number(target?.system?.attributes?.ac?.value ?? target?.attributes?.ac?.value ?? 0) || 0;
   const mappedDC = Number.isFinite(ctx.dc) ? Number(ctx.dc) : null;
@@ -121,7 +126,7 @@ export async function rollAsStrike(ctx) {
 
   try {
     const skipPref = !!game.settings.get(MODULE_ID, "skipPlayerDialog");
-    rollOpts.skipDialog = skipPref;
+    rollOpts.skipDialog = skipPref && !game.user?.isGM; // GMs always see the dialog
   } catch (_) {}
 
   const r = await attackFn(rollOpts);
@@ -136,6 +141,7 @@ export async function rollAsStrike(ctx) {
     total:   r?.total   ?? r?.roll?.total   ?? 0,
     formula: r?.formula ?? r?.roll?.formula ?? "d20",
     roll:    r?.roll    ?? r,
-    _ccsD20: r?._ccsD20
+    _ccsD20: r?._ccsD20,
+    degree:  r?.degreeOfSuccess ?? null, // PF2e's own result, includes situational AC and adjustments
   };
 }

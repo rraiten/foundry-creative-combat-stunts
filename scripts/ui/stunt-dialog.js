@@ -1,5 +1,7 @@
 import { MODULE_ID, FLAGS } from "../constants.js";
 import { getSpellAttackModPF2 as _getSpellAttackModPF2 } from "../adapters/pf2e/dc.js";
+import { getAttackChoices5e } from "../adapters/dnd5e.js";
+import { renderTemplateCompat } from "../compat.js";
 import { openSimpleDialogV2 } from "./dialogs.js";
 import { buildStuntConfig, getFlavorOptionsForSystem } from "../logic.js";
 
@@ -25,6 +27,7 @@ export function getSkillChoices(actor, sysId) {
 }
 
 function buildStrikeChoices(actor) {
+  if (!isPF2()) return getAttackChoices5e(actor);
   const strikesRaw = actor.system?.actions ?? actor.system?.strikes ?? [];
   const strikes = (Array.isArray(strikesRaw) ? strikesRaw : []).map(s => ({
     value: (s?.slug ?? s?.item?.slug ?? s?.item?.id ?? s?.label ?? s?.item?.name ?? "").toString().toLowerCase(),
@@ -88,7 +91,7 @@ export async function openStuntDialog({ token, actor } = {}) {
   }
 
   token ??= canvas?.tokens?.controlled?.[0] ?? null;
-  actor ??= token?.actor ?? (game.user?.character ? game.actors.get(game.user.character) : null);
+  actor ??= token?.actor ?? game.user?.character ?? null;
   if (!actor) return ui.notifications?.warn(game.i18n.localize("CCS.Notify.NoActor"));
 
   const sys = game?.system?.id ?? game.systemId ?? "";
@@ -105,13 +108,14 @@ export async function openStuntDialog({ token, actor } = {}) {
     ? (target?.getFlag(MODULE_ID, FLAGS.TRIGGERS) ?? [])
     : [];
 
-  const content = await foundry.applications.handlebars.renderTemplate(
+  const content = await renderTemplateCompat(
     `modules/${MODULE_ID}/templates/stunt-dialog.hbs`,
     {
       actor, isPF2: sys === "pf2e",
       targetName: target?.name ?? "(none)",
       pf2eAdvOnce,
       poolEnabled: !!pool?.enabled,
+      poolSize: pool?.size ?? 0,
       poolRemaining: pool?.remaining ?? 0,
       triggers,
       flavorOptions: getFlavorOptions(),
@@ -151,6 +155,7 @@ export async function openStuntDialog({ token, actor } = {}) {
             triggerId: q('[name="trigger"]')?.value || null,
             defaultStrike: strikes?.[0]?.value || "",
           });
+          options.traits = (q('[name="traits"]')?.value ?? "").split(",").map(t => t.trim().toLowerCase()).filter(Boolean);
           game.ccf.rollStunt({ actor, target, options }).catch(e => {
             console.error("CCS: rollStunt failed from dialog", e);
           });

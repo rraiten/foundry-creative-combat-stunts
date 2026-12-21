@@ -14,7 +14,7 @@
       <option value="full">{{localize "CCS.UI.FlavorSoCool"}}</option>
     </select>
   </div>
-  {{#if isPF2}}
+  {{#if pf2eAdvOnce}}
     <div class="form-group" id="ccs-adv-row" style="display:none;">
       <label title="{{localize "CCS.UI.AdvantageTooltip"}}">
         <input type="checkbox" name="advNow"/>
@@ -33,7 +33,7 @@
   {{#if poolEnabled}}
   <hr/>
   <div class="form-group">
-    <label><input type="checkbox" name="spendPool" {{#if poolRemaining}}{{else}}disabled{{/if}}/> {{localize "CCS.UI.SpendCinematicPool"}}</label>
+    <label><input type="checkbox" name="spendPool" {{#if poolRemaining}}{{else}}disabled{{/if}}/> {{localize "CCS.UI.SpendCinematicPool"}} ({{poolRemaining}}/{{poolSize}})</label>
   </div>
   {{/if}}
 
@@ -67,6 +67,21 @@
       {{/each}}
     </select>
   </div>
+  <div class="form-group">
+    <label title="{{localize "CCS.UI.TraitsTooltip"}}">{{localize "CCS.UI.Traits"}}</label>
+    <input type="text" name="traits" placeholder="visual, trip"/>
+  </div>
+  {{#if triggers.length}}
+  <div class="form-group">
+    <label>{{localize "CCS.UI.Trigger"}}</label>
+    <select name="trigger">
+      <option value="">—</option>
+      {{#each triggers}}
+        <option value="{{this.id}}">{{this.label}}</option>
+      {{/each}}
+    </select>
+  </div>
+  {{/if}}
   <div class="form-group">
     <label>{{localize "CCS.UI.Challenge"}}</label>
     <select name="challengeAdj">

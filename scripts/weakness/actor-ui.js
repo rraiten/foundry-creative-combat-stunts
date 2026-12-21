@@ -1,7 +1,8 @@
 import { getActorWeaknesses, importTemplatesToActor, getWeaknessTemplates } from "./logic.js";
 import { MODULE_ID, FLAGS } from "../constants.js";
+import { FormApplicationV1 } from "../compat.js";
 
-export class CCSWeaknessManager extends FormApplication {
+export class CCSWeaknessManager extends FormApplicationV1 {
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
       id: "ccs-weakness-manager",
@@ -92,8 +93,23 @@ export class CCSWeaknessManager extends FormApplication {
   }
 }
 
+export function registerActorSheetButton() {
+  Hooks.on("renderActorSheet", addHeaderButtonV1);
+  Hooks.on("getHeaderControlsApplicationV2", addHeaderControlV2);
+}
+
+// ApplicationV2 sheets (current D&D 5e): entry in the header's controls menu
+function addHeaderControlV2(app, controls) {
+  const actor = app?.document;
+  if (!game.user?.isGM || actor?.documentName !== "Actor") return;
+  if (controls.some(c => c.action === "ccsWeaknesses")) return;
+  const onClick = () => new CCSWeaknessManager(actor).render(true);
+  if (app.options?.actions) app.options.actions.ccsWeaknesses = onClick;
+  controls.push({ icon: "fas fa-bolt", label: "CCS.UI.ActorWeaknessesTitle", action: "ccsWeaknesses", onClick });
+}
+
 // Idempotent header button (prevents duplicates on re-render)
-Hooks.on("renderActorSheet", (sheet, html) => {
+function addHeaderButtonV1(sheet, html) {
   if (!game.user?.isGM) return;
   const app = html.closest(".app");
   const header = app.find(".window-header .window-title");
@@ -105,4 +121,4 @@ Hooks.on("renderActorSheet", (sheet, html) => {
   const btn = $(`<a class="ccs-weaknesses-btn" title="${game.i18n.localize("CCS.UI.ActorSheetTooltip")}"><i class="fas fa-bolt"></i> ${game.i18n.localize("CCS.UI.ActorSheetButton")}</a>`);
   btn.off("click.ccs").on("click.ccs", () => new CCSWeaknessManager(sheet.actor).render(true));
   header.after(btn);
-});
+}

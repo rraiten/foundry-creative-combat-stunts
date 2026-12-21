@@ -31,8 +31,7 @@ export async function canUseOncePerCombat(combat, actorId, key) {
 export async function markUsedOncePerCombat(combat, actorId, key) {
   if (!combat) return false;
   const usage = combat.getFlag(MODULE_ID, key) || {};
-  usage[actorId] = true;
-  return safeCombatSetFlag(combat, key, usage);
+  return safeCombatSetFlag(combat, key, { ...usage, [actorId]: true });
 }
 
 export async function spendCinematicToken(combat, actorId) {
@@ -47,8 +46,7 @@ export async function spendCinematicToken(combat, actorId) {
     const poolOk = await safeCombatSetFlag(combat, FLAGS.POOL, { ...pool, remaining: pool.remaining - 1 });
     if (!poolOk) return { ok: false, reason: "Permission denied — ask GM to enable pool spending" };
 
-    usage[actorId] = true;
-    const usageOk = await safeCombatSetFlag(combat, FLAGS.POOL_USAGE, usage);
+    const usageOk = await safeCombatSetFlag(combat, FLAGS.POOL_USAGE, { ...usage, [actorId]: true });
     if (!usageOk) {
       // Roll back pool decrement since we couldn't mark actor as used
       await safeCombatSetFlag(combat, FLAGS.POOL, pool);

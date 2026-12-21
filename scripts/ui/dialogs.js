@@ -28,33 +28,36 @@ export function openSimpleDialogV2({ title, content, buttons = [] }) {
   return dlg;
 }
 
-export async function chooseRiderDialog(kind = "success") {
-  if (foundry?.applications?.api?.DialogV2) {
-    return new Promise(resolve => {
-      const content = `
-        <p>${game.i18n.localize("CCS.UI.RiderPrompt")}</p>
-        <input type="text" name="rider" placeholder="e.g., prone, frightened:1, drop-item" style="width:100%"/>
-      `;
-      let dlg = null;
-      const buttons = [
-        {
-          action: "ok",
-          label: game.i18n.localize("CCS.UI.Apply"),
-          default: true,
-          callback: () => {
-            const val = dlg?.element?.querySelector?.('[name="rider"]')?.value?.trim() || null;
-            resolve(val);
-          }
-        },
-        { action: "cancel", label: game.i18n.localize("CCS.UI.Cancel"), callback: () => resolve(null) }
-      ];
-      dlg = openSimpleDialogV2({
-        title: game.i18n.format("CCS.UI.ChooseRider", { kind }),
-        content,
-        buttons,
-        defaultId: "ok",
-      });
-    });
-  }
-}
+const RIDER_PRESETS = {
+  success: ["off-guard", "prone", "frightened:1", "dazzled", "clumsy:1", "enfeebled:1", "stupefied:1", "slowed:1", "grabbed", "drop-item"],
+  failure: ["prone", "off-guard", "frightened:1", "clumsy:1", "enfeebled:1", "stunned:1", "drop-item"],
+};
 
+/** Ask for a rider. Resolves to its entry string, or null for the default. */
+export function chooseRiderDialog(kind = "success") {
+  return new Promise(resolve => {
+    const options = RIDER_PRESETS[kind]
+      .map(r => `<option value="${r}">${r.replace(":", " ")}</option>`).join("");
+    const content = `
+      <p>${game.i18n.localize("CCS.UI.RiderPrompt")}</p>
+      <select name="rider" style="width:100%">${options}</select>
+      <input type="text" name="custom" placeholder="${game.i18n.localize("CCS.UI.RiderCustom")}" style="width:100%"/>
+    `;
+    let dlg = null;
+    const read = (name) => dlg?.element?.querySelector?.(`[name="${name}"]`)?.value?.trim();
+    dlg = openSimpleDialogV2({
+      title: game.i18n.format("CCS.UI.ChooseRider", { kind }),
+      content,
+      buttons: [
+        {
+          action: "ok", label: game.i18n.localize("CCS.UI.Apply"), default: true,
+          callback: () => resolve(read("custom") || read("rider") || null),
+        },
+        { action: "cancel", label: game.i18n.localize("CCS.UI.Cancel"), callback: () => resolve(null) },
+      ],
+    });
+    // Closing the window (X or Escape) must also resolve, or the stunt never finishes
+    if (dlg) dlg.addEventListener("close", () => resolve(null), { once: true });
+    else resolve(null);
+  });
+}

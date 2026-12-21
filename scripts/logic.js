@@ -112,6 +112,29 @@ export function normalizeSkillKey(k) {
 }
 
 /**
+ * Every spelling a PF2e skill may be stored under, preferred first.
+ * Current PF2e keys skills by full slug ("athletics"); older versions used "ath".
+ */
+export function skillKeyVariants(k) {
+  const raw = String(k ?? "").toLowerCase();
+  const short = Object.keys(SHORT_TO_LABEL).find(s => s === raw || SHORT_TO_LABEL[s].toLowerCase() === raw);
+  return short ? [SHORT_TO_LABEL[short].toLowerCase(), short] : [raw];
+}
+
+/** True if two skill keys name the same skill, whichever spelling each uses. */
+export function sameSkill(a, b) {
+  return skillKeyVariants(a)[0] === skillKeyVariants(b)[0];
+}
+
+/** Look up a skill by any spelling of its key. */
+export function findSkill(skills, key) {
+  for (const k of [String(key ?? ""), ...skillKeyVariants(key)]) {
+    if (skills?.[k]) return skills[k];
+  }
+  return null;
+}
+
+/**
  * Select a strike from the strikes array based on rollKind and rollKey.
  * Returns { strike, isSpellAttack }.
  */
@@ -252,7 +275,7 @@ export function buildChatCardData({ degree, ctx, applied, poolSpent, advUsed, is
   const actionName = ctx?.rollLabel ?? (ctx?.rollKey?.toUpperCase?.() ?? "Skill");
   const isAttack = String(ctx?.rollKind ?? "").toLowerCase() === "attack";
 
-  const appliedFallback = ((!applied || (!applied.targetEffect && !applied.selfEffect))
+  const appliedFallback = ((!applied || applied.drawCard || (!applied.targetEffect && !applied.selfEffect))
     && (degreeTxt === "Critical Success" || degreeTxt === "Critical Failure"))
     ? "Draw a Creative Stunt Card" : null;
 
@@ -296,7 +319,7 @@ export function buildRollLabel(actor, rollKey) {
     const skills = actor?.system?.skills ?? actor?.skills ?? {};
     const key = normalizeSkillKey(rollKey);
     const k2 = String(rollKey ?? "").toLowerCase();
-    const sk = skills?.[key] ?? skills?.[k2];
+    const sk = findSkill(skills, k2);
     return sk?.label ?? sk?.name ?? SHORT_TO_LABEL[key] ?? (SHORT_TO_LABEL[k2] ?? "Skill");
   } catch {
     return "Skill";
@@ -307,9 +330,9 @@ export function buildRollLabel(actor, rollKey) {
  * Extract skill modifier from actor data (pure numeric extraction).
  */
 export function getSkillModifier(actor, rollKey, fallbackStat = null) {
-  const skillObj = actor?.system?.skills?.[rollKey] ?? actor?.skills?.[rollKey] ?? null;
+  const skillObj = findSkill(actor?.system?.skills, rollKey) ?? findSkill(actor?.skills, rollKey);
   return Number(
-    skillObj?.mod ?? skillObj?.totalModifier ?? skillObj?.value ??
+    skillObj?.mod ?? skillObj?.check?.mod ?? skillObj?.totalModifier ?? skillObj?.value ??
     fallbackStat?.check?.mod ?? fallbackStat?.mod ?? 0
   );
 }

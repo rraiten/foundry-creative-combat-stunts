@@ -24,6 +24,7 @@
       { "id": "dnd5e" }
     ]
   },
+  "socket": true,
   "esmodules": [
     "scripts/main.js"
   ],

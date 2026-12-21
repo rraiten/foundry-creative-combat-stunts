@@ -3,6 +3,7 @@ import { registerUI } from "./ui/hooks.js";
 import { registerAllSettings } from "./settings.js";
 import { PF2eAdapter } from "./adapters/pf2e/adapter.js";
 import { DnD5eAdapter } from "./adapters/dnd5e.js";
+import { registerSocket } from "./socket.js";
 import { MODULE_ID, FLAGS, DEFAULT_POOL } from "./constants.js";
 
 Hooks.once("init", () => {
@@ -12,6 +13,7 @@ Hooks.once("init", () => {
 });
 
 Hooks.once("ready", () => {
+  registerSocket();
   const sys = game.system?.id;
   if (sys === "pf2e") game.ccf.setAdapter(new PF2eAdapter());
   else if (sys === "dnd5e") game.ccf.setAdapter(new DnD5eAdapter());
@@ -19,6 +21,8 @@ Hooks.once("ready", () => {
 });
 
 Hooks.on("createCombat", async (combat) => {
+  // Runs on every client; only one GM should initialize the flags
+  if (game.users.activeGM?.id !== game.user.id) return;
   try {
     await Promise.all([
       combat.setFlag(MODULE_ID, FLAGS.POOL, { ...DEFAULT_POOL }),

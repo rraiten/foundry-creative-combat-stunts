@@ -55,7 +55,9 @@ The module ships with a few examples so the manager is never empty:
 
 ## 5. Testing Tips
 - Weaknesses apply only if **enabled** (checkbox on).  
-- Current wiring fires on **success paths** with **Tactical Risk enabled**.  
+- Weaknesses fire on a **success or critical success** with **Tactical Risk enabled**.
+- For a trait weakness (e.g. `visual`), type the trait into **Stunt traits** in the stunt dialog.
+- Players' stunts need a **GM connected** to affect enemies or spend pool tokens.  
 - To test degree bumps: set DCs so you succeed by just a few points → see Success → Crit Success upgrades.  
 - Conditions apply immediately through the PF2e system adapter.
 
