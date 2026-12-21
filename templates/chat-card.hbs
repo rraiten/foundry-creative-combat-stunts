@@ -10,6 +10,16 @@
     {{#if logExtras}} • {{logExtras}}{{/if}}
   </p>
 
+  {{#if showRoll}}
+    <div class="dice-roll">
+      <div class="dice-result">
+        <div class="dice-formula">{{formula}}</div>
+        {{{rollTooltip}}}
+        <h4 class="dice-total">{{total}}</h4>
+      </div>
+    </div>
+  {{/if}}
+
   {{!-- Applied block with clear separation --}}
   {{#if hasAnyApplied}}
     {{#if appliedTargetText}}
@@ -18,7 +28,8 @@
     {{#if appliedSelfText}}
       <p><i>{{localize "CCS.Outcome.AppliedToSelf"}}</i> {{appliedSelfText}}</p>
     {{/if}}
-  {{else if appliedFallback}}
+  {{/if}}
+  {{#if appliedFallback}}
     <p><i>{{localize "CCS.Outcome.Applied"}}</i> {{appliedFallback}}</p>
   {{/if}}
 

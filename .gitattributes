@@ -1,5 +1,5 @@
 # Tooling / dev (exclude from release zip)
-Makefile                export-ignore
+makefile                export-ignore
 release.sh              export-ignore
 package.json            export-ignore
 package-lock.json       export-ignore
@@ -10,11 +10,11 @@ vite.config.*           export-ignore
 tsconfig.*              export-ignore
 
 # Tests & CI
-tests/                  export-ignore
-.github/                export-ignore
+tests                   export-ignore
+.github                 export-ignore
 
 # Node & misc
-node_modules/           export-ignore
+node_modules            export-ignore
 .npmrc                  export-ignore
 .eslintrc.*             export-ignore
 .prettier*              export-ignore
@@ -25,3 +25,4 @@ node_modules/           export-ignore
 .gitattributes          export-ignore
 .DS_Store               export-ignore
 Thumbs.db               export-ignore
+TODO.md                 export-ignore

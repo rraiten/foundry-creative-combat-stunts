@@ -1,5 +1,7 @@
 import { MODULE_ID, FLAGS } from "./constants.js";
 import { parseCoolTier, extractD20FromResult, buildChatCardData, validatePoolSpend } from "./logic.js";
+import { renderTemplateCompat } from "./compat.js";
+import { requestGM } from "./socket.js";
 import { canUseOncePerCombat, markUsedOncePerCombat, spendCinematicToken } from "./pool.js";
 
 export async function applyEffectItem(target, name, rounds, rules = []) {
@@ -55,7 +57,7 @@ export class CCF {
     if (chooseAdvNow) {
       const ok = await canUseOncePerCombat(combat, actor.id, FLAGS.ADV_USAGE);
       if (!ok) {
-        ui.notifications?.warn(game.i18n.localize("CCS.Notify.AdvantageUsed"));
+        ui.notifications?.warn(game.i18n.localize(combat ? "CCS.Notify.AdvantageUsed" : "CCS.Notify.AdvantageNoCombat"));
         chooseAdvNow = false;
       } else {
         advEligible = true;
@@ -105,7 +107,9 @@ export class CCF {
 
       let advUsed = false;
       if (advEligible) {
-        const ok = await markUsedOncePerCombat(combat, actor.id, FLAGS.ADV_USAGE);
+        const ok = game.user?.isGM
+          ? await markUsedOncePerCombat(combat, actor.id, FLAGS.ADV_USAGE)
+          : (await requestGM("markAdvantage", { combatId: combat.id, actorId: actor.id })).ok;
         if (!ok) {
           ui.notifications?.warn(game.i18n.localize("CCS.Notify.AdvantagePermission"));
         } else {
@@ -115,7 +119,9 @@ export class CCF {
 
       let poolSpent = false;
       if (poolEligible) {
-        const spend = await spendCinematicToken(combat, actor.id);
+        const spend = game.user?.isGM
+          ? await spendCinematicToken(combat, actor.id)
+          : await requestGM("spendPool", { combatId: combat.id, actorId: actor.id });
         if (!spend.ok) {
           ui.notifications?.warn(spend.reason || game.i18n.localize("CCS.Notify.PoolSpendFail"));
         } else {
@@ -142,12 +148,15 @@ export class CCF {
     const d20 = extractD20FromResult(result);
     const data = buildChatCardData({ degree, ctx, applied, poolSpent, advUsed, isPF2: this.isPF2(), d20 });
 
-    const content = await foundry.applications.handlebars.renderTemplate(
+    const content = await renderTemplateCompat(
       `modules/${MODULE_ID}/templates/chat-card.hbs`,
       { ...data, actorName: actor?.name, targetName: target?.name,
-        total: data.displayTotal, formula: data.displayFormula,
-        rollTooltip: (await result?.roll?.getTooltip?.()) ?? null }
+        // PF2e posts its own roll card; the 5e roll is only shown here
+        showRoll: !data.isPF2, total: result?.total, formula: result?.formula,
+        rollTooltip: data.isPF2 ? null : ((await result?.roll?.getTooltip?.()) ?? null) }
     );
-    await ChatMessage.create({speaker: ChatMessage.getSpeaker({actor}), content});
+    const message = {speaker: ChatMessage.getSpeaker({actor}), content};
+    if (!data.isPF2 && result?.roll) message.rolls = [result.roll];
+    await ChatMessage.create(message);
   }
 }

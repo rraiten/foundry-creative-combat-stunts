@@ -31,13 +31,11 @@
         <td><input type="text" value="{{w.label}}" data-id="{{w.id}}" data-field="label" /></td>
         <td>
           <select data-id="{{w.id}}" data-field="trigger.kind">
-            {{#select w.trigger.kind}}
-              <option value="attack">attack</option>
-              <option value="skill">skill</option>
-              <option value="spell">spell</option>
-              <option value="trait">trait</option>
-              <option value="condition">condition</option>
-            {{/select}}
+                          <option value="attack" {{#if (eq w.trigger.kind "attack")}}selected{{/if}}>attack</option>
+              <option value="skill" {{#if (eq w.trigger.kind "skill")}}selected{{/if}}>skill</option>
+              <option value="spell" {{#if (eq w.trigger.kind "spell")}}selected{{/if}}>spell</option>
+              <option value="trait" {{#if (eq w.trigger.kind "trait")}}selected{{/if}}>trait</option>
+              <option value="condition" {{#if (eq w.trigger.kind "condition")}}selected{{/if}}>condition</option>
           </select>
         </td>
         <td>
@@ -46,10 +44,8 @@
         </td>
         <td>
           <select data-id="{{w.id}}" data-field="effect.type">
-            {{#select w.effect.type}}
-              <option value="apply-condition">apply-condition</option>
-              <option value="degree-bump">degree-bump</option>
-            {{/select}}
+                          <option value="apply-condition" {{#if (eq w.effect.type "apply-condition")}}selected{{/if}}>apply-condition</option>
+              <option value="degree-bump" {{#if (eq w.effect.type "degree-bump")}}selected{{/if}}>degree-bump</option>
           </select>
           <input type="text" placeholder="value (e.g. dazzled or 1)" value="{{w.effect.value}}" data-id="{{w.id}}" data-field="effect.value" />
         </td>

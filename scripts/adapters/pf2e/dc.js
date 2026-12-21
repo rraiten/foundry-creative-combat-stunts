@@ -1,6 +1,6 @@
 // DC calculation helpers for PF2e
 
-function _num(n) { const x = Number(n); return Number.isFinite(x) ? x : null; }
+function _num(n) { if (n == null) return null; const x = Number(n); return Number.isFinite(x) ? x : null; }
 
 export function getLevelBasedDC(actor) {
   const lvl = Number(actor?.system?.details?.level?.value ?? actor?.system?.details?.level ?? 0) || 0;
@@ -15,10 +15,13 @@ export function getDefenseDC(target, defense) {
   const sys = target?.system ?? {};
 
   if (defense === "perception") {
-    const dc = _num(sys.attributes?.perception?.dc?.value);
+    // Current PF2e: system.perception.dc is a number; older versions nested it under attributes
+    const cur = sys.perception;
+    const dc = _num(cur?.dc?.value ?? cur?.dc) ?? _num(sys.attributes?.perception?.dc?.value);
     if (dc != null) return dc;
 
-    const mod = _num(sys.attributes?.perception?.totalModifier)
+    const mod = _num(cur?.totalModifier) ?? _num(cur?.mod)
+             ?? _num(sys.attributes?.perception?.totalModifier)
              ?? _num(sys.attributes?.perception?.mod)
              ?? _num(sys.attributes?.perception?.value);
     if (mod != null) return 10 + mod;
@@ -30,7 +33,7 @@ export function getDefenseDC(target, defense) {
   const s = sys.saves?.[defense];
   if (!s) return null;
 
-  const dc = _num(s?.dc?.value);
+  const dc = _num(s?.dc?.value ?? s?.dc);
   if (dc != null) return dc;
 
   const mod = _num(s?.totalModifier) ?? _num(s?.mod) ?? _num(s?.value);

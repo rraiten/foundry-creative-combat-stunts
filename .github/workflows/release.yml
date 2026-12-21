@@ -1,0 +1,36 @@
+# Builds the module zip and attaches it to a release, so Foundry can download it.
+# Runs whenever a release is published, or by hand for an existing release.
+name: Attach module zip
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag of an existing release, e.g. v0.6.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Check module.json matches the tag
+        run: |
+          version="$(jq -r .version module.json)"
+          download="$(jq -r .download module.json)"
+          zip="foundry-creative-combat-stunts-${TAG}.zip"
+          [ "v${version}" = "$TAG" ] || { echo "::error::module.json is ${version}, tag is ${TAG}"; exit 1; }
+          [ "$(basename "$download")" = "$zip" ] || { echo "::error::download URL does not end in ${zip}"; exit 1; }
+          echo "ZIP=${zip}" >> "$GITHUB_ENV"
+      - run: git archive --format=zip -o "$ZIP" HEAD
+      - run: gh release upload "$TAG" "$ZIP" --clobber

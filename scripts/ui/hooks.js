@@ -1,13 +1,18 @@
 import { MODULE_ID } from "../constants.js";
 import { openStuntDialog } from "./stunt-dialog.js";
+import { registerActorSheetButton } from "../weakness/actor-ui.js";
 import { openPoolConfig } from "./pool-dialog.js";
 
 export function registerUI() {
+  registerActorSheetButton();
+  // The chat hook was renamed in v13
+  Hooks.on(Number(game.release?.generation) >= 13 ? "renderChatMessageHTML" : "renderChatMessage", onRenderChatMessage);
+
   // Combat tracker footer button
   Hooks.on("renderCombatTracker", (_app, element) => {
     const $el = element instanceof jQuery ? element : $(element);
     $el.find(".ccs-pool-button").remove();
-    if (!game.combat) return; // No button when no active combat
+    if (!game.combat || !game.user?.isGM) return; // Only the GM can change the pool
     const $btn = $(
       `<button type="button" class="ccs-pool-button">
          <i class="fas fa-bolt"></i> ${game.i18n.localize("CCS.UI.CinematicPool")}
@@ -68,7 +73,7 @@ export function registerUI() {
 }
 
 // Chat message post-render: DC mask + hide internal shim mods
-Hooks.on("renderChatMessageHTML", (_message, html) => {
+function onRenderChatMessage(_message, html) {
   try {
     const root = html?.[0] ?? html;
     if (!root?.querySelector) return;
@@ -94,4 +99,4 @@ Hooks.on("renderChatMessageHTML", (_message, html) => {
       });
     }
   } catch (_) {}
-});
+}

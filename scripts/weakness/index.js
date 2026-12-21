@@ -5,7 +5,7 @@ export {
   setWeaknessTemplates,
   importTemplatesToActor,
   matchesWeakness,
-  applyActorWeaknessesPF2e
+  applyActorWeaknesses
 } from "./logic.js";
 
 export { CCSWeaknessManager } from "./actor-ui.js";

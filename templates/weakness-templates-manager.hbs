@@ -25,13 +25,11 @@
           <select data-id="{{w.id}}"
                   data-field="trigger.kind"
                   title="Which type of stunt must match to trigger this weakness.">
-            {{#select w.trigger.kind}}
-              <option value="attack"    title="Stunts treated as attacks (e.g., strike-like stunts).">attack</option>
-              <option value="skill"     title="Skill-based stunts (e.g., Athletics, Acrobatics).">skill</option>
-              <option value="spell"     title="Spell attack stunts (use key 'spell-attack' to match).">spell</option>
-              <option value="trait"     title="Match by a stunt trait (e.g., 'visual', 'trip').">trait</option>
-              <option value="condition" title="Match by a condition tag already on the stunt (e.g., 'frightened').">condition</option>
-            {{/select}}
+                          <option value="attack" {{#if (eq w.trigger.kind "attack")}}selected{{/if}}    title="Stunts treated as attacks (e.g., strike-like stunts).">attack</option>
+              <option value="skill" {{#if (eq w.trigger.kind "skill")}}selected{{/if}}     title="Skill-based stunts (e.g., Athletics, Acrobatics).">skill</option>
+              <option value="spell" {{#if (eq w.trigger.kind "spell")}}selected{{/if}}     title="Spell attack stunts (use key 'spell-attack' to match).">spell</option>
+              <option value="trait" {{#if (eq w.trigger.kind "trait")}}selected{{/if}}     title="Match by a stunt trait (e.g., 'visual', 'trip').">trait</option>
+              <option value="condition" {{#if (eq w.trigger.kind "condition")}}selected{{/if}} title="Match by a condition tag already on the stunt (e.g., 'frightened').">condition</option>
           </select>
         </td>
         <td>
@@ -52,10 +50,8 @@
           <select data-id="{{w.id}}"
                   data-field="effect.type"
                   title="What happens when the weakness triggers.">
-            {{#select w.effect.type}}
-              <option value="apply-condition" title="Applies a PF2e condition to the target (value = condition slug, e.g., 'dazzled').">apply-condition</option>
-              <option value="degree-bump"     title="Shifts degree of success by +N (value = number). Capped at crit.">degree-bump</option>
-            {{/select}}
+                          <option value="apply-condition" {{#if (eq w.effect.type "apply-condition")}}selected{{/if}} title="Applies a PF2e condition to the target (value = condition slug, e.g., 'dazzled').">apply-condition</option>
+              <option value="degree-bump" {{#if (eq w.effect.type "degree-bump")}}selected{{/if}}     title="Shifts degree of success by +N (value = number). Capped at crit.">degree-bump</option>
           </select>
           <input type="text"
                  value="{{w.effect.value}}"
