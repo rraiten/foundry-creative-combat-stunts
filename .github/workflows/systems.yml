@@ -1,0 +1,23 @@
+# PF2e and D&D 5e change without telling us. Once a week, and on every pull request,
+# check that they still work the way the module relies on.
+name: System compatibility
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  systems:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run test:systems
+      - name: The announced version can be downloaded
+        if: always() && github.event_name != 'pull_request' # a release's zip comes after its pull request
+        run: curl -sfIL -o /dev/null "$(jq -r .download module.json)"

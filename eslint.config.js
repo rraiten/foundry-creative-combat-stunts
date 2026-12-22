@@ -14,5 +14,5 @@ export default [
     },
   },
   { files: ["scripts/**"], languageOptions: { globals: { ...globals.browser, ...foundry } } },
-  { files: ["tests/**"], languageOptions: { globals: { ...globals.browser, ...globals.node, ...foundry } } },
+  { files: ["tests/**"], languageOptions: { globals: { ...globals.browser, ...globals.node, ...globals.vitest, ...foundry, qa: "readonly" } } },
 ];

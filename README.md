@@ -78,7 +78,10 @@ In addition to general stunts, the GM can attach **actor-specific weaknesses**. 
 npm ci
 npm test                # unit and integration tests
 npm run test:coverage   # the same, with coverage thresholds
+npm run test:browser    # plays stunts in Chromium (first: npx playwright install chromium)
+npm run test:systems    # checks PF2e's and D&D 5e's published source for changes
 npm run lint
+npm run qa              # all of the above
 ```
 Tests run against a small stand-in for Foundry (`tests/helpers/foundry-env.js`) that renders the real templates.
 
