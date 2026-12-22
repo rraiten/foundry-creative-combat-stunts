@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { extractKeptD20 } from "../../scripts/adapters/pf2e/rolling.js";
+import { extractKeptD20 } from "../../scripts/dice.js";
 
 describe("extractKeptD20", () => {
   it("extracts single d20 result", () => {
@@ -158,5 +158,70 @@ describe("extractKeptD20", () => {
       },
     };
     expect(extractKeptD20(result)).toBe(12);
+  });
+});
+
+describe("extractKeptD20: PF2e d20s accessor", () => {
+  it("extracts via roll.d20s accessor", () => {
+    const result = {
+      roll: {
+        dice: [],
+        terms: [],
+        d20s: [{ value: 17 }],
+      },
+    };
+    expect(extractKeptD20(result)).toBe(17);
+  });
+
+  it("skips d20s if values are not finite", () => {
+    const result = {
+      roll: {
+        dice: [],
+        terms: [],
+        d20s: [{ value: "abc" }],
+      },
+    };
+    expect(extractKeptD20(result)).toBeNull();
+  });
+});
+
+describe("extractKeptD20: additional edge cases", () => {
+  it("handles result with roll property that has no dice or terms", () => {
+    const result = { roll: {} };
+    expect(extractKeptD20(result)).toBeNull();
+  });
+
+  it("handles result that IS the roll (no .roll wrapper)", () => {
+    const result = {
+      dice: [{ faces: 20, results: [{ result: 14 }] }],
+      terms: [],
+    };
+    expect(extractKeptD20(result)).toBe(14);
+  });
+
+  it("handles isRerolled flag (alternative to rerolled)", () => {
+    const result = {
+      roll: {
+        dice: [{
+          faces: 20,
+          results: [
+            { result: 3, isRerolled: true, discarded: false, active: true },
+            { result: 16, isRerolled: false, discarded: false, active: true },
+          ],
+        }],
+        terms: [],
+      },
+    };
+    expect(extractKeptD20(result)).toBe(16);
+  });
+});
+
+describe("extractKeptD20: attackFn returns undefined", () => {
+  it("handles completely undefined result", () => {
+    expect(extractKeptD20(undefined)).toBeNull();
+  });
+
+  it("handles result with all empty fields", () => {
+    expect(extractKeptD20({ roll: { dice: null, terms: null } })).toBeNull();
   });
 });

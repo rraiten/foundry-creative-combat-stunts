@@ -60,3 +60,85 @@ describe("selectStrike", () => {
     expect(isSpellAttack).toBe(false);
   });
 });
+
+describe("selectStrike: match precedence", () => {
+  it("matches by slug first", () => {
+    const strikes = [
+      { slug: "target", label: "NotThis", item: { slug: "other", name: "Other" } },
+    ];
+    const { strike } = selectStrike(strikes, "attack", "target");
+    expect(strike.slug).toBe("target");
+  });
+
+  it("matches by item.slug when slug differs", () => {
+    const strikes = [
+      { slug: "different", item: { slug: "target", name: "Other" } },
+    ];
+    const { strike } = selectStrike(strikes, "attack", "target");
+    expect(strike.slug).toBe("different"); // found via item.slug
+  });
+
+  it("matches by item.id", () => {
+    const strikes = [
+      { slug: "a", item: { slug: "b", id: "target", name: "c" } },
+    ];
+    const { strike } = selectStrike(strikes, "attack", "target");
+    expect(strike.slug).toBe("a");
+  });
+
+  it("matches by label", () => {
+    const strikes = [
+      { slug: "a", label: "target", item: { slug: "b", name: "c" } },
+    ];
+    const { strike } = selectStrike(strikes, "attack", "target");
+    expect(strike.slug).toBe("a");
+  });
+
+  it("matches by item.name", () => {
+    const strikes = [
+      { slug: "a", label: "b", item: { slug: "c", name: "target" } },
+    ];
+    const { strike } = selectStrike(strikes, "attack", "target");
+    expect(strike.slug).toBe("a");
+  });
+});
+
+describe("selectStrike edge cases", () => {
+  it("handles null entries in strikes array", () => {
+    const strikes = [null, undefined, { slug: "fist", item: { system: { traits: { value: ["unarmed"] } } } }];
+    const { strike } = selectStrike(strikes, "attack", "fist");
+    expect(strike?.slug).toBe("fist");
+  });
+
+  it("handles strikes with missing item field", () => {
+    const strikes = [{ slug: "punch" }];
+    const { strike } = selectStrike(strikes, "attack", "nonexistent");
+    expect(strike?.slug).toBe("punch"); // falls through to first
+  });
+
+  it("handles empty rollKey", () => {
+    const strikes = [{ slug: "fist", item: { system: { traits: { value: ["unarmed"] } } } }];
+    const { strike, isSpellAttack } = selectStrike(strikes, "attack", "");
+    expect(strike?.slug).toBe("fist");
+    expect(isSpellAttack).toBe(false);
+  });
+
+  it("handles null rollKey", () => {
+    const strikes = [{ slug: "fist", item: { system: { traits: { value: ["unarmed"] } } } }];
+    const { strike } = selectStrike(strikes, "attack", null);
+    expect(strike?.slug).toBe("fist");
+  });
+});
+
+describe("PF2e skill resolution edge cases", () => {
+  it("selectStrike with all null items still works (fallback to first)", () => {
+    const strikes = [
+      { slug: "a", item: null },
+      { slug: "b" },
+    ];
+    const { strike } = selectStrike(strikes, "skill", "acr");
+    // Fallback chain: unarmed check → melee check → first
+    // null items won't match unarmed/melee, falls through to first
+    expect(strike.slug).toBe("a");
+  });
+});

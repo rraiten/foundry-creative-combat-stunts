@@ -1,162 +1,115 @@
 import { MODULE_ID, FLAGS } from "./constants.js";
-import { parseCoolTier, extractD20FromResult, buildChatCardData, validatePoolSpend } from "./logic.js";
-import { renderTemplateCompat } from "./compat.js";
-import { requestGM } from "./socket.js";
-import { canUseOncePerCombat, markUsedOncePerCombat, spendCinematicToken } from "./pool.js";
+import { clampDegree, buildChatCardData } from "./logic.js";
+import { renderTemplateCompat, isPF2 } from "./compat.js";
+import { canReachGM, requestGM } from "./socket.js";
+import { canUseOncePerCombat, checkPoolSpend, markUsedOncePerCombat, spendCinematicToken } from "./pool.js";
 
-export async function applyEffectItem(target, name, rounds, rules = []) {
-  const effect = {
-    type: "effect",
-    name,
-    system: {
-      description: { value: "Creative Combat Stunts temporary effect" },
-      duration: { unit: "rounds", value: rounds },
-      start: { value: game.time.worldTime },
-      tokenIcon: { show: true },
-      rules
-    }
-  };
-  try {
-    const created = await target.createEmbeddedDocuments("Item", [effect]);
-    return created[0];
-  } catch (e) {
-    console.warn("CCS: Failed creating effect item", e);
-    ui.notifications?.warn(game.i18n.localize("CCS.Notify.EffectItemFail"));
-    return null;
-  }
+const warn = (key) => ui.notifications?.warn(game.i18n.localize(key));
+
+// Advantage and pool tokens are checked before the roll but only used up after it,
+// so a cancelled roll costs nothing.
+
+function advantageAvailable(combat, actor) {
+  if (!combat) return { ok: false, reason: "CCS.Notify.AdvantageNoCombat" };
+  if (!canUseOncePerCombat(combat, actor.id, FLAGS.ADV_USAGE)) return { ok: false, reason: "CCS.Notify.AdvantageUsed" };
+  // Without a GM the use could not be recorded, which would make it unlimited
+  return canReachGM() ? { ok: true } : { ok: false, reason: "CCS.Notify.NeedGM" };
+}
+
+function poolAvailable(combat, actor) {
+  const check = checkPoolSpend(combat, actor.id);
+  return check.ok && !canReachGM() ? { ok: false, reason: "CCS.Notify.NeedGM" } : check;
+}
+
+async function useAdvantage(combat, actor) {
+  const ok = game.user?.isGM
+    ? await markUsedOncePerCombat(combat, actor.id, FLAGS.ADV_USAGE)
+    : (await requestGM("markAdvantage", { combatId: combat.id, actorId: actor.id })).ok;
+  if (!ok) warn("CCS.Notify.AdvantagePermission");
+  return ok;
+}
+
+async function usePoolToken(combat, actor) {
+  const spend = game.user?.isGM
+    ? await spendCinematicToken(combat, actor.id)
+    : await requestGM("spendPool", { combatId: combat.id, actorId: actor.id });
+  if (!spend.ok) warn(spend.reason || "CCS.Notify.PoolSpendFail");
+  return spend.ok;
+}
+
+/** True if the option was asked for and can be used; tells the user why if it cannot. */
+function reserve(wanted, check) {
+  if (!wanted) return false;
+  const { ok, reason } = check();
+  if (!ok) warn(reason);
+  return ok;
 }
 
 export class CCF {
-  constructor(){ this.adapter = null; }
-  setAdapter(adapter){ this.adapter = adapter; }
+  constructor() { this.adapter = null; }
+  setAdapter(adapter) { this.adapter = adapter; }
 
-  isPF2 = () => (game?.system?.id ?? game.systemId ?? "") === "pf2e";
-
-  async rollStunt({actor, target, options}){
+  async rollStunt({ actor, target, options }) {
     if (!this.adapter) {
       ui.notifications?.error(game.i18n.localize("CCS.Notify.UnsupportedSystem"));
       return;
     }
     if (!actor) {
-      ui.notifications?.warn(game.i18n.localize("CCS.Notify.NoActor"));
+      warn("CCS.Notify.NoActor");
       return;
     }
-    let { coolTier, tacticalRisk, plausible, chooseAdvNow, spendPoolNow, triggerId } = options ?? {};
+
+    const { coolTier, tacticalRisk, plausible, chooseAdvNow, spendPoolNow, triggerId } = options ?? {};
     const combat = game.combat;
+    // Far-fetched stunts get no flavor bonus and backfire on a failure. Macros that say nothing are plausible.
+    const farFetched = plausible === false;
 
-    const tierNum = parseCoolTier(coolTier);
-
-    if (!plausible && tierNum === 0) {
-      ui.notifications?.warn(game.i18n.localize("CCS.Notify.NotPlausible"));
-    }
-
-    // --- Pre-roll validation (read-only checks, no flag writes yet) ---
-
-    // Once-per-combat Advantage gate: CHECK availability but don't mark used yet
-    let advEligible = false;
-    if (chooseAdvNow) {
-      const ok = await canUseOncePerCombat(combat, actor.id, FLAGS.ADV_USAGE);
-      if (!ok) {
-        ui.notifications?.warn(game.i18n.localize(combat ? "CCS.Notify.AdvantageUsed" : "CCS.Notify.AdvantageNoCombat"));
-        chooseAdvNow = false;
-      } else {
-        advEligible = true;
-      }
-    }
-
-    // Pool spend: VALIDATE but don't spend yet
-    let poolEligible = false;
-    if (spendPoolNow) {
-      // Quick validation without writing flags
-      try {
-        const pool = combat?.getFlag(MODULE_ID, FLAGS.POOL);
-        const usage = combat?.getFlag(MODULE_ID, FLAGS.POOL_USAGE) || {};
-        const check = validatePoolSpend(pool, usage, actor.id);
-        if (!check.ok) {
-          ui.notifications?.warn(check.reason || game.i18n.localize("CCS.Notify.PoolSpendFail"));
-          spendPoolNow = false;
-        } else {
-          poolEligible = true;
-        }
-      } catch (_) {
-        spendPoolNow = false;
-      }
-    }
-
-    // --- Build context and roll ---
     try {
-      const ctx = await this.adapter.buildContext({actor, target, options});
-      ctx.rollKind = (options?.rollKind || ctx.rollKind || "skill").toLowerCase();
-      ctx.chooseAdvNow = chooseAdvNow;
+      const withAdvantage = reserve(chooseAdvNow && !farFetched, () => advantageAvailable(combat, actor));
+      const withPool = reserve(spendPoolNow, () => poolAvailable(combat, actor));
+
+      const ctx = await this.adapter.buildContext({ actor, target, options });
       ctx.tacticalRisk = !!tacticalRisk;
-
-      // Resolve triggerId into trigger object
+      ctx.farFetched = farFetched;
       if (triggerId && target) {
-        try {
-          const triggers = target.getFlag(MODULE_ID, FLAGS.TRIGGERS) || [];
-          ctx.trigger = triggers.find(t => t.id === triggerId) || null;
-        } catch (_) { ctx.trigger = null; }
+        ctx.trigger = (target.getFlag(MODULE_ID, FLAGS.TRIGGERS) ?? []).find(t => t.id === triggerId) ?? null;
       }
-
-      await this.adapter.applyPreRollAdjustments(ctx, {coolTier, plausible, chooseAdvNow, tacticalRisk});
+      await this.adapter.applyPreRollAdjustments(ctx, { coolTier: farFetched ? 0 : coolTier, chooseAdvNow: withAdvantage });
 
       const result = await this.adapter.roll(ctx);
-      if (!result) return; // adapter already notified; stop cleanly
+      if (!result) return; // cancelled, or the adapter already said what went wrong
 
-      // --- Roll succeeded — NOW commit the flag writes ---
-
-      let advUsed = false;
-      if (advEligible) {
-        const ok = game.user?.isGM
-          ? await markUsedOncePerCombat(combat, actor.id, FLAGS.ADV_USAGE)
-          : (await requestGM("markAdvantage", { combatId: combat.id, actorId: actor.id })).ok;
-        if (!ok) {
-          ui.notifications?.warn(game.i18n.localize("CCS.Notify.AdvantagePermission"));
-        } else {
-          advUsed = true;
-        }
-      }
-
-      let poolSpent = false;
-      if (poolEligible) {
-        const spend = game.user?.isGM
-          ? await spendCinematicToken(combat, actor.id)
-          : await requestGM("spendPool", { combatId: combat.id, actorId: actor.id });
-        if (!spend.ok) {
-          ui.notifications?.warn(spend.reason || game.i18n.localize("CCS.Notify.PoolSpendFail"));
-        } else {
-          poolSpent = true;
-        }
-      }
+      const advUsed = withAdvantage && await useAdvantage(combat, actor);
+      const poolSpent = withPool && await usePoolToken(combat, actor);
 
       let degree = await this.adapter.degreeOfSuccess(result, ctx);
-      degree = await this.adapter.applyCinematicUpgrade(degree, ctx, {poolSpent});
-      degree = await this.adapter.applyTacticalUpgrade(degree, ctx);
+      if (poolSpent) degree = clampDegree(degree, 1);
 
-      const applied = await this.adapter.applyOutcome({actor, target, ctx, degree, tacticalRisk});
-      // Use the degree returned by applyOutcome if weakness/trigger bumped it
-      const finalDegree = applied?.degree ?? degree;
-
-      await this.postChat({actor, target, ctx, result, applied, degree: finalDegree, poolSpent, advUsed});
+      const applied = await this.adapter.applyOutcome({ actor, target, ctx, degree });
+      // Weaknesses can bump the degree further
+      await this.postChat({ actor, target, ctx, result, applied, degree: applied?.degree ?? degree, poolSpent, advUsed });
     } catch (e) {
       console.error("CCS: rollStunt failed", e);
       ui.notifications?.error(game.i18n.localize("CCS.Notify.RollFailed"));
     }
   }
 
-  async postChat({actor, target, ctx, result, applied, degree, poolSpent, advUsed}){
-    const d20 = extractD20FromResult(result);
-    const data = buildChatCardData({ degree, ctx, applied, poolSpent, advUsed, isPF2: this.isPF2(), d20 });
-
-    const content = await renderTemplateCompat(
-      `modules/${MODULE_ID}/templates/chat-card.hbs`,
-      { ...data, actorName: actor?.name, targetName: target?.name,
-        // PF2e posts its own roll card; the 5e roll is only shown here
-        showRoll: !data.isPF2, total: result?.total, formula: result?.formula,
-        rollTooltip: data.isPF2 ? null : ((await result?.roll?.getTooltip?.()) ?? null) }
-    );
-    const message = {speaker: ChatMessage.getSpeaker({actor}), content};
-    if (!data.isPF2 && result?.roll) message.rolls = [result.roll];
-    await ChatMessage.create(message);
+  async postChat({ actor, target, ctx, result, applied, degree, poolSpent, advUsed }) {
+    // PF2e posts its own roll card; the 5e roll is only shown here
+    const showRoll = !isPF2();
+    const content = await renderTemplateCompat(`modules/${MODULE_ID}/templates/chat-card.hbs`, {
+      ...buildChatCardData({ degree, ctx, applied, poolSpent, advUsed }),
+      actorName: actor.name,
+      targetName: target?.name ?? null,
+      showRoll,
+      total: result.total,
+      formula: result.formula,
+      rollTooltip: showRoll ? ((await result.roll?.getTooltip?.()) ?? null) : null,
+    });
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content,
+      ...(showRoll && result.roll && { rolls: [result.roll, ...(result.extraRolls ?? [])] }),
+    });
   }
 }

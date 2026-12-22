@@ -73,6 +73,17 @@ In addition to general stunts, the GM can attach **actor-specific weaknesses**. 
 
 ---
 
+## Development
+```
+npm ci
+npm test                # unit and integration tests
+npm run test:coverage   # the same, with coverage thresholds
+npm run lint
+```
+Tests run against a small stand-in for Foundry (`tests/helpers/foundry-env.js`) that renders the real templates.
+
+---
+
 ## Support & Issues
 Open issues or feature requests here:  
 https://github.com/rraiten/foundry-creative-combat-stunts/issues

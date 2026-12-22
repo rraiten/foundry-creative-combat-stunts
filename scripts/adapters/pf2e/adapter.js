@@ -1,11 +1,12 @@
 // PF2e system adapter
 
 import { SKILL_TO_DEF } from "../../constants.js";
-import { parseCoolTier, computeDegree, clampDegree, normalizeSkillKey, findSkill, buildRollLabel } from "../../logic.js";
+import { backfires, parseCoolTier, computeDegree, normalizeSkillKey, findSkill, buildRollLabel } from "../../logic.js";
 import { chooseRiderDialog } from "../../ui/dialogs.js";
-import { actorHasWeaknesses, applyActorWeaknesses } from "../../weakness/index.js";
+import { actorHasWeaknesses, applyActorWeaknesses } from "../../weakness/logic.js";
 import { getLevelBasedDC, getDefenseDC } from "./dc.js";
-import { extractKeptD20, rollAsStrike } from "./rolling.js";
+import { extractKeptD20 } from "../../dice.js";
+import { rollAsStrike } from "./rolling.js";
 import { applyCondition, applyConfiguredEffect, applyTriggerEffect } from "./conditions.js";
 
 export class PF2eAdapter {
@@ -68,15 +69,16 @@ export class PF2eAdapter {
     return computeDegree(total, dc, d20);
   }
 
-  async applyOutcome({ actor, target, ctx, degree, tacticalRisk }) {
-    if (!tacticalRisk) return { degree };
+  async applyOutcome({ actor, target, ctx, degree }) {
     if (degree === 0) return { degree }; // critical failure: draw a stunt card
 
-    if (degree === 1) {
+    if (backfires(ctx, degree)) {
       const rider = await chooseRiderDialog("failure");
       const ok = await applyConfiguredEffect(actor, rider ?? "prone");
       return { selfEffect: ok ? (rider ?? "prone (default)") : null, degree };
     }
+
+    if (!ctx.tacticalRisk || degree < 2) return { degree };
 
     // Success. A critical success draws a stunt card in place of the rider,
     // but triggers and weaknesses still apply.
@@ -104,23 +106,10 @@ export class PF2eAdapter {
   async applyPreRollAdjustments(ctx, { coolTier, chooseAdvNow }) {
     ctx.coolBonus = parseCoolTier(coolTier);
 
-    if (chooseAdvNow) {
-      if (game.combat) {
-        ctx.rollTwice = "keep-higher";
-        ctx.coolBonus = 0;
-      } else {
-        ui.notifications.warn(game.i18n.localize("CCS.Notify.AdvantageNoCombat"));
-      }
+    if (chooseAdvNow) { // Advantage replaces the flavor bonus
+      ctx.rollTwice = "keep-higher";
+      ctx.coolBonus = 0;
     }
     return ctx;
-  }
-
-  async applyCinematicUpgrade(degree, ctx, { poolSpent }) {
-    if (!poolSpent) return degree;
-    return clampDegree(degree, 1);
-  }
-
-  async applyTacticalUpgrade(degree, ctx) {
-    return degree;
   }
 }

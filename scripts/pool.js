@@ -1,12 +1,11 @@
-// Cinematic pool and once-per-combat tracking
+// Cinematic pool and once-per-combat tracking. Failure reasons are localization keys.
 
-import { MODULE_ID, FLAGS } from "./constants.js";
+import { MODULE_ID, FLAGS, DEFAULT_POOL } from "./constants.js";
 import { validatePoolSpend } from "./logic.js";
 
-/**
- * Safely write a flag on a combat document.
- * Falls back gracefully if the user lacks permission (player vs GM).
- */
+const DENIED = { ok: false, reason: "CCS.Pool.PermissionDenied" };
+
+/** Write a combat flag. Returns false if the user lacks permission (player vs GM). */
 async function safeCombatSetFlag(combat, key, value) {
   try {
     await combat.setFlag(MODULE_ID, key, value);
@@ -17,15 +16,8 @@ async function safeCombatSetFlag(combat, key, value) {
   }
 }
 
-export async function canUseOncePerCombat(combat, actorId, key) {
-  if (!combat) return false;
-  try {
-    const usage = combat.getFlag(MODULE_ID, key) || {};
-    return !usage[actorId];
-  } catch (e) {
-    console.warn("CCS: Flag read failed", key, e);
-    return false;
-  }
+export function canUseOncePerCombat(combat, actorId, key) {
+  return !!combat && !combat.getFlag(MODULE_ID, key)?.[actorId];
 }
 
 export async function markUsedOncePerCombat(combat, actorId, key) {
@@ -34,27 +26,46 @@ export async function markUsedOncePerCombat(combat, actorId, key) {
   return safeCombatSetFlag(combat, key, { ...usage, [actorId]: true });
 }
 
-export async function spendCinematicToken(combat, actorId) {
-  if (!combat) return { ok: false, reason: "No combat" };
-  try {
-    const pool = combat.getFlag(MODULE_ID, FLAGS.POOL);
-    const usage = combat.getFlag(MODULE_ID, FLAGS.POOL_USAGE) || {};
-    const check = validatePoolSpend(pool, usage, actorId);
-    if (!check.ok) return check;
+/** Read-only check of whether this actor could spend a token now. */
+export function checkPoolSpend(combat, actorId) {
+  if (!combat) return { ok: false, reason: "CCS.Notify.NoCombat" };
+  return validatePoolSpend(
+    combat.getFlag(MODULE_ID, FLAGS.POOL),
+    combat.getFlag(MODULE_ID, FLAGS.POOL_USAGE),
+    actorId,
+  );
+}
 
-    // Write both flags — if pool write fails, don't write usage (keep state consistent)
-    const poolOk = await safeCombatSetFlag(combat, FLAGS.POOL, { ...pool, remaining: pool.remaining - 1 });
-    if (!poolOk) return { ok: false, reason: "Permission denied — ask GM to enable pool spending" };
+async function spendNow(combat, actorId) {
+  const check = checkPoolSpend(combat, actorId);
+  if (!check.ok) return check;
 
-    const usageOk = await safeCombatSetFlag(combat, FLAGS.POOL_USAGE, { ...usage, [actorId]: true });
-    if (!usageOk) {
-      // Roll back pool decrement since we couldn't mark actor as used
-      await safeCombatSetFlag(combat, FLAGS.POOL, pool);
-      return { ok: false, reason: "Permission denied — ask GM to enable pool spending" };
-    }
-    return { ok: true };
-  } catch (e) {
-    console.warn("CCS: spendCinematicToken failed", e);
-    return { ok: false, reason: "Failed to spend token" };
+  const pool = combat.getFlag(MODULE_ID, FLAGS.POOL);
+  const usage = combat.getFlag(MODULE_ID, FLAGS.POOL_USAGE) || {};
+  if (!(await safeCombatSetFlag(combat, FLAGS.POOL, { ...pool, remaining: pool.remaining - 1 }))) return DENIED;
+  if (!(await safeCombatSetFlag(combat, FLAGS.POOL_USAGE, { ...usage, [actorId]: true }))) {
+    await safeCombatSetFlag(combat, FLAGS.POOL, pool); // give the token back
+    return DENIED;
   }
+  return { ok: true };
+}
+
+/** Give back every token and let everyone use the pool again. */
+export async function refillPool(combat) {
+  const pool = combat.getFlag(MODULE_ID, FLAGS.POOL) ?? DEFAULT_POOL;
+  // setFlag merges objects, so writing {} would leave the old entries in place
+  await combat.unsetFlag(MODULE_ID, FLAGS.POOL_USAGE);
+  await combat.setFlag(MODULE_ID, FLAGS.POOL, { ...pool, remaining: pool.size });
+}
+
+let lastSpend = Promise.resolve();
+
+/** Spend a token. Spends run one at a time, so two requests cannot both read the same remaining count. */
+export function spendCinematicToken(combat, actorId) {
+  const spend = lastSpend.then(() => spendNow(combat, actorId)).catch(e => {
+    console.warn("CCS: spendCinematicToken failed", e);
+    return { ok: false, reason: "CCS.Notify.PoolSpendFail" };
+  });
+  lastSpend = spend;
+  return spend;
 }

@@ -1,6 +1,9 @@
 export const MODULE_ID = "creative-combat-stunts";
 
-export const DEGREE_LABELS = ["Critical Failure", "Failure", "Success", "Critical Success"];
+/** Localization keys, indexed by degree of success. */
+export const DEGREE_KEYS = [
+  "CCS.Degree.CriticalFailure", "CCS.Degree.Failure", "CCS.Degree.Success", "CCS.Degree.CriticalSuccess",
+];
 
 export const FLAGS = {
   POOL: "cinematicPool",
@@ -11,6 +14,7 @@ export const FLAGS = {
 };
 
 export const DEFAULT_POOL = { enabled: false, size: 4, remaining: 4 };
+export const MAX_POOL_SIZE = 8;
 
 export const SKILL_TO_DEF = {
   acr: "reflex",

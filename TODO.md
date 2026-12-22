@@ -1,7 +1,7 @@
 # Creative Combat Stunts – TODO / Backlog
 
 ## A. Dialog & UX Cleanup
-- [ ] **Rider dialog UX**
+- [x] **Rider dialog UX**
   - Replace free-text input with clearer guided selection (dropdowns, presets, etc.).
 
 ## B. Cinematic Pools improvements

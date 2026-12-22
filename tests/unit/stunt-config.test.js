@@ -14,11 +14,6 @@ describe("buildStuntConfig", () => {
     expect(cfg.rollKey).toBe("longsword");
   });
 
-  it("falls back to defaultStrike when strikeKey is empty", () => {
-    const cfg = buildStuntConfig({ coolStr: "none", rollKindStr: "attack", strikeKey: "", defaultStrike: "fist" });
-    expect(cfg.rollKey).toBe("fist");
-  });
-
   it("defaults rollKey to 'acr' for skill when no rollKey given", () => {
     const cfg = buildStuntConfig({ coolStr: "none", rollKindStr: "skill" });
     expect(cfg.rollKey).toBe("acr");
@@ -75,5 +70,20 @@ describe("buildStuntConfig", () => {
   it("defaults rollKind to skill", () => {
     const cfg = buildStuntConfig({ coolStr: "none" });
     expect(cfg.rollKind).toBe("skill");
+  });
+});
+
+describe("rollStunt input validation", () => {
+  it("buildStuntConfig handles completely empty input", () => {
+    const config = buildStuntConfig({});
+    expect(config.rollKind).toBe("skill");
+    expect(config.rollKey).toBe("acr");
+    expect(config.coolTier).toBe(0);
+    expect(config.tacticalRisk).toBe(false);
+    expect(config.plausible).toBe(false);
+    expect(config.chooseAdvNow).toBe(false);
+    expect(config.spendPoolNow).toBe(false);
+    expect(config.triggerId).toBeNull();
+    expect(config.challengeAdj).toBe(0);
   });
 });

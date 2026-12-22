@@ -54,12 +54,28 @@ The module ships with a few examples so the manager is never empty:
 ---
 
 ## 5. Testing Tips
-- Weaknesses apply only if **enabled** (checkbox on).  
+- Weaknesses apply only if **enabled** (✓ in the first column).  
 - Weaknesses fire on a **success or critical success** with **Tactical Risk enabled**.
+- **Key** can be a skill (`athletics`), an attack (`longsword`) or a condition (`prone`), as named on the sheet.
+- Conditions can have a value, e.g. `frightened:2` (PF2e).
 - For a trait weakness (e.g. `visual`), type the trait into **Stunt traits** in the stunt dialog.
 - Players' stunts need a **GM connected** to affect enemies or spend pool tokens.  
 - To test degree bumps: set DCs so you succeed by just a few points → see Success → Crit Success upgrades.  
 - Conditions apply immediately through the PF2e system adapter.
+
+---
+
+## 6. Stunt Options at the Table
+
+| Option | PF2e | D&D 5e |
+|--------|------|--------|
+| Flavor: Nice | +1 circumstance | +1d4 |
+| Flavor: So Cool | +2, or Advantage once per combat | Advantage |
+| Tactical Risk | −2; success adds an effect to the target, failure one to you | −1d4; same |
+| Plausible? unticked (far-fetched) | No Flavor bonus; a failure backfires on you | Same |
+
+- **Cinematic Pool:** each character may spend one token per encounter for +1 degree.
+- **Second Wind** (in the pool window): refills the pool and lets everyone spend again. Good for a boss's second phase.
 
 ---
 

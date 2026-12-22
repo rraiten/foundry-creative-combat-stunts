@@ -17,6 +17,7 @@ beforeEach(() => {
   }
   globalThis.foundry = { applications: { api: { DialogV2 } }, utils: { randomID: () => Math.random().toString(36) } };
   globalThis.ui = { notifications: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } };
+  globalThis.Roll = class { async evaluate() { return { total: 2 }; } };
   globalThis.CONFIG = { statusEffects: [{ id: "prone" }, { id: "blinded" }] };
   globalThis.game = {
     system: { id: "pf2e", version: "7.9.1" },
@@ -28,7 +29,7 @@ beforeEach(() => {
     pf2e: { Modifier: class { constructor(d) { Object.assign(this, d); } } },
   };
 });
-afterEach(() => { for (const k of ["foundry", "ui", "CONFIG", "game", "fromUuid"]) delete globalThis[k]; });
+afterEach(() => { for (const k of ["foundry", "ui", "CONFIG", "Roll", "game", "fromUuid"]) delete globalThis[k]; });
 
 const flush = () => new Promise(r => setTimeout(r));
 
@@ -90,16 +91,16 @@ describe("PF2e: outcomes", () => {
 
   it("applies weaknesses on a critical success and still draws a card", async () => {
     const target = pf2eTarget({ getFlag: (_m, k) => (k === "weaknesses" ? [weakness] : undefined) });
-    const ctx = { rollKind: "skill", rollKey: "ath" };
-    const applied = await new PF2eAdapter().applyOutcome({ actor: {}, target, ctx, degree: 3, tacticalRisk: true });
+    const ctx = { rollKind: "skill", rollKey: "ath", tacticalRisk: true };
+    const applied = await new PF2eAdapter().applyOutcome({ actor: {}, target, ctx, degree: 3 });
     expect(target.toggleCondition).toHaveBeenCalledWith("prone", { active: true });
     expect(applied.targetEffect).toEqual(["prone (Actor Weakness)"]);
-    expect(buildChatCardData({ degree: 3, ctx, applied }).appliedFallback).toBeTruthy();
+    expect(buildChatCardData({ degree: 3, ctx, applied }).drawCard).toBe(true);
   });
 
   it("does not claim an effect that failed to apply", async () => {
     const target = pf2eTarget({ toggleCondition: vi.fn(async () => { throw new Error("no"); }) });
-    const p = new PF2eAdapter().applyOutcome({ actor: {}, target, ctx: {}, degree: 2, tacticalRisk: true });
+    const p = new PF2eAdapter().applyOutcome({ actor: {}, target, ctx: { tacticalRisk: true }, degree: 2 });
     await flush();
     dialogs[0].dispatchEvent(new Event("close"));
     expect((await p).targetEffect).toEqual([]);
@@ -205,13 +206,13 @@ describe("dnd5e: roll methods", () => {
     const ctx = { actor: { items: [item] }, rollKind: "attack", rollKey: "abc123", tacticalRisk: true };
     const r = await new DnD5eAdapter().roll(ctx);
     expect(rollAttack).toHaveBeenCalled();
-    expect(r.total).toBe(17); // 19 - 2 risk
+    expect(r.total).toBe(17); // 19 - 1d4 risk, which rolls 2 here
     expect(ctx.rollLabel).toBe("Longsword");
   });
 
   it("really applies prone on a failed risky stunt", async () => {
     const actor = { isOwner: true, toggleStatusEffect: vi.fn() };
-    await new DnD5eAdapter().applyOutcome({ actor, ctx: {}, degree: 1, tacticalRisk: true });
+    await new DnD5eAdapter().applyOutcome({ actor, ctx: { tacticalRisk: true }, degree: 1 });
     expect(actor.toggleStatusEffect).toHaveBeenCalledWith("prone", { active: true });
   });
 });

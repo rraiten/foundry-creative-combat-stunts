@@ -3,9 +3,17 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@vitest/coverage-v8": "^3.2.7",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "handlebars": "^4.7.10",
+    "jsdom": "^31.3.0",
     "vitest": "^3.0.0"
   }
 }

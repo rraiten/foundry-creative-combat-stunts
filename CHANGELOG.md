@@ -5,6 +5,38 @@ Format: **Added / Changed / Fixed / Removed**
 
 ---
 
+## [Unreleased]
+### Added
+- The stunt dialog follows your target as it changes, and says so when nothing is targeted.
+- The chat card shows the Flavor and Challenge adjustments.
+- Weakness conditions can have a value, e.g. `frightened:2`.
+- Weaknesses can name an attack or skill as it appears on the sheet, e.g. `longsword` or `persuasion` on D&D 5e.
+
+### Changed
+- Unticking "Plausible?" now makes a stunt far-fetched: no Flavor bonus or Advantage, and a failure backfires on you even without Tactical Risk.
+- D&D 5e: Flavor gives +1d4 (Nice) or Advantage (So Cool) instead of +1/+2, and Tactical Risk costs 1d4 instead of 2.
+- "Reset Remaining" is now **Second Wind**: it refills the pool, lets everyone spend again, and announces it in chat.
+- Flavor and Tactical Risk show their bonus or penalty in the dialog.
+- Advantage and the pool are greyed out once a character has used them. Advantage is only offered during combat.
+- The rider prompt says who is affected, and its second button names the default it applies.
+- Pool and relay messages, degrees of success and the weakness windows are now localizable.
+
+### Fixed
+- The list of strikes never appeared when "Attack" was chosen, so the first one was always rolled.
+- PF2e: choosing the second of two weapons with the same base type rolled the first.
+- PF2e: skill stunts against a target without an AC always failed.
+- Stunts now use the current target at the moment of the roll.
+- A new pool larger than 4 started with only 4 tokens.
+- Saving the pool settings could give back tokens spent while the window was open.
+- Two players spending pool tokens at the same moment could use up only one.
+- Players could use Advantage without limit when no GM was connected.
+- A `degree-bump` weakness with a non-numeric value broke the outcome.
+- D&D 5e: a risky success without a target claimed to have applied an effect.
+- D&D 5e: skills without a stored name are listed by name instead of by code.
+- Skill names in some languages were given stray capital letters.
+
+---
+
 ## [0.6.1] – 2026-12-21
 ### Added
 - D&D 5e: attack stunts roll one of the actor's real attacks, weaknesses work, and a failed risky stunt applies prone.
