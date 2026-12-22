@@ -4,7 +4,7 @@ release.sh              export-ignore
 package.json            export-ignore
 package-lock.json       export-ignore
 pnpm-lock.yaml          export-ignore
-vitest.config.*         export-ignore
+vitest.*                export-ignore
 rollup.config.*         export-ignore
 vite.config.*           export-ignore
 tsconfig.*              export-ignore
@@ -27,3 +27,4 @@ eslint.config.js        export-ignore
 .DS_Store               export-ignore
 Thumbs.db               export-ignore
 TODO.md                 export-ignore
+CLAUDE.md               export-ignore

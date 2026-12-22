@@ -5,7 +5,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "test:browser": "vitest run --config vitest.qa.config.js browser",
+    "test:systems": "vitest run --config vitest.qa.config.js systems",
+    "qa": "npm run lint && npm run test:coverage && npm run test:browser && npm run test:systems"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -14,6 +17,7 @@
     "globals": "^17.15.1",
     "handlebars": "^4.7.10",
     "jsdom": "^31.3.0",
+    "playwright": "^1.63.0",
     "vitest": "^3.0.0"
   }
 }
