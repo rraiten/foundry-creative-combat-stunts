@@ -1,8 +1,9 @@
 <div class="ccs-stunt">
-  <div><b>{{localize "CCS.UI.Target"}}</b> {{targetName}}</div>
+  <div><b>{{localize "CCS.UI.Target"}}</b> <span class="ccs-target-name">{{targetText}}</span></div>
   <div class="form-group">
-    <label>{{localize "CCS.UI.Plausible"}}</label>
-    <input type="checkbox" name="plausible" checked/>
+    <label title="{{localize "CCS.UI.PlausibleTooltip"}}">
+      <input type="checkbox" name="plausible" checked/> {{localize "CCS.UI.Plausible"}}
+    </label>
   </div>
 
   <hr/>
@@ -14,11 +15,11 @@
       <option value="full">{{localize "CCS.UI.FlavorSoCool"}}</option>
     </select>
   </div>
-  {{#if pf2eAdvOnce}}
-    <div class="form-group" id="ccs-adv-row" style="display:none;">
+  {{#if showAdvantage}}
+    <div class="form-group ccs-row-advantage" style="display:none;">
       <label title="{{localize "CCS.UI.AdvantageTooltip"}}">
-        <input type="checkbox" name="advNow"/>
-        {{localize "CCS.UI.UseAdvantage"}}
+        <input type="checkbox" name="advNow" {{#unless canUseAdvantage}}disabled{{/unless}}/>
+        {{localize "CCS.UI.UseAdvantage"}}{{#unless canUseAdvantage}} {{localize "CCS.UI.AlreadyUsed"}}{{/unless}}
       </label>
     </div>
   {{/if}}
@@ -33,22 +34,18 @@
   {{#if poolEnabled}}
   <hr/>
   <div class="form-group">
-    <label><input type="checkbox" name="spendPool" {{#if poolRemaining}}{{else}}disabled{{/if}}/> {{localize "CCS.UI.SpendCinematicPool"}} ({{poolRemaining}}/{{poolSize}})</label>
+    <label><input type="checkbox" name="spendPool" {{#unless canSpendPool}}disabled{{/unless}}/> {{localize "CCS.UI.SpendCinematicPool"}} ({{poolRemaining}}/{{poolSize}})</label>
   </div>
   {{/if}}
 
-  {{#unless hideRollSource}}
-    <div class="form-group">
-      <label>{{localize "CCS.UI.RollSource"}}</label>
-      <select name="rollKind">
-        {{#each rollSources}}
-          <option value="{{this.value}}">{{this.label}}</option>
-        {{/each}}
-      </select>
-    </div>
-  {{else}}
-    <input type="hidden" name="rollKind" value="{{effectiveRollKind}}"/>
-  {{/unless}}
+  <div class="form-group">
+    <label>{{localize "CCS.UI.RollSource"}}</label>
+    <select name="rollKind">
+      {{#each rollSources}}
+        <option value="{{this.value}}">{{this.label}}</option>
+      {{/each}}
+    </select>
+  </div>
 
   <div class="form-group ccs-row-skill">
     <label>{{localize "CCS.UI.Skill"}}</label>
@@ -92,5 +89,4 @@
       <option value="-4">{{localize "CCS.UI.ChallengeMajorResistance"}}</option>
     </select>
   </div>
-
 </div>

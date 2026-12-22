@@ -1,16 +1,13 @@
 // Pure logic functions — zero FoundryVTT dependencies, fully testable.
-import { DEGREE_LABELS, SHORT_TO_LABEL } from "./constants.js";
+import { DEFAULT_POOL, DEGREE_KEYS, MAX_POOL_SIZE, SHORT_TO_LABEL } from "./constants.js";
 
 /**
  * Parse a cool tier value (string or number) into a numeric tier (0, 1, 2).
  */
 export function parseCoolTier(value) {
-  if (typeof value === "string") {
-    if (value === "full") return 2;
-    if (value === "light") return 1;
-    return 0;
-  }
-  return Number(value ?? 0);
+  if (value === "full") return 2;
+  if (value === "light") return 1;
+  return Math.min(2, Math.max(0, Math.trunc(Number(value)) || 0));
 }
 
 /**
@@ -47,22 +44,16 @@ export function clampDegree(degree, bump) {
 /**
  * Build stunt roll options from raw form values.
  */
-export function buildStuntConfig({ coolStr, rollKindStr, strikeKey, rollKey, risk, plausible, challengeAdj, advNow, spendPool, triggerId, defaultStrike }) {
+export function buildStuntConfig({ coolStr, rollKindStr, strikeKey, rollKey, risk, plausible, challengeAdj, advNow, spendPool, triggerId }) {
   const coolTier = parseCoolTier(coolStr);
   const rollKind = (rollKindStr || "skill").toLowerCase();
-  const resolvedRollKey = (rollKind === "attack"
-    ? (strikeKey || defaultStrike || "")
-    : (rollKey || "acr")
-  ).toLowerCase();
-  let chooseAdvNow = !!advNow;
-  if (coolTier < 2) chooseAdvNow = false;
   return {
     rollKind,
-    rollKey: resolvedRollKey,
+    rollKey: ((rollKind === "attack" ? strikeKey : rollKey || "acr") || "").toLowerCase(),
     coolTier,
     tacticalRisk: !!risk,
     plausible: !!plausible,
-    chooseAdvNow,
+    chooseAdvNow: !!advNow && coolTier === 2, // Advantage replaces the So Cool bonus
     spendPoolNow: !!spendPool,
     triggerId: triggerId || null,
     challengeAdj: Number(challengeAdj) || 0,
@@ -70,29 +61,25 @@ export function buildStuntConfig({ coolStr, rollKindStr, strikeKey, rollKey, ris
 }
 
 /**
- * Compute display math for the chat card (pure arithmetic).
+ * Validate whether a cinematic pool spend is allowed (no side effects).
+ * The reason is a localization key.
  */
-export function computeDisplayMath({ d20, skillMod, attackMod, coolBonus, tacticalRisk, challengeAdj, rollKind }) {
-  const cool = Number(coolBonus ?? 0);
-  const risk = tacticalRisk ? -2 : 0;
-  const challenge = Number(challengeAdj ?? 0);
-  const base = (String(rollKind).toLowerCase() === "attack") ? Number(attackMod ?? 0) : Number(skillMod ?? 0);
-  const displayMod = base + cool + risk + challenge;
-  const sign = displayMod >= 0 ? "+" : "-";
-  const displayFormula = `1d20 ${sign} ${Math.abs(displayMod)}`;
-  const displayTotal = Number(d20 ?? 0) + displayMod;
-  return { displayFormula, displayTotal, displayMod };
+export function validatePoolSpend(pool, usage, actorId) {
+  if (!pool?.enabled) return { ok: false, reason: "CCS.Pool.Disabled" };
+  const remaining = Number(pool.remaining ?? 0);
+  if (!Number.isFinite(remaining) || remaining <= 0) return { ok: false, reason: "CCS.Pool.Empty" };
+  if (usage?.[actorId]) return { ok: false, reason: "CCS.Pool.AlreadyUsed" };
+  return { ok: true, reason: null };
 }
 
 /**
- * Validate whether a cinematic pool spend is allowed (no side effects).
+ * Change the pool's settings while keeping count of the tokens already spent.
  */
-export function validatePoolSpend(pool, usage, actorId) {
-  if (!pool?.enabled) return { ok: false, reason: "Pool disabled" };
-  const remaining = Number(pool.remaining ?? 0);
-  if (!Number.isFinite(remaining) || remaining <= 0) return { ok: false, reason: "No tokens left" };
-  if (usage?.[actorId]) return { ok: false, reason: "Already used this encounter" };
-  return { ok: true, reason: null };
+export function resizePool(pool, { enabled, size }) {
+  const newSize = Math.min(MAX_POOL_SIZE, Math.max(1, Math.trunc(Number(size)) || DEFAULT_POOL.size));
+  const oldSize = Number(pool?.size) || newSize;
+  const spent = Math.max(0, oldSize - Number(pool?.remaining ?? oldSize));
+  return { enabled: !!enabled, size: newSize, remaining: Math.max(0, newSize - spent) };
 }
 
 /**
@@ -101,14 +88,12 @@ export function validatePoolSpend(pool, usage, actorId) {
  */
 export function normalizeSkillKey(k) {
   const v = String(k || "").toLowerCase();
-  if (v === "acrobatics" || v === "acr") return "acr";
-  if (v === "athletics"  || v === "ath") return "ath";
-  if (v === "crafting"   || v === "cra") return "cra";
-  if (v === "medicine"   || v === "med") return "med";
-  if (v === "stealth"    || v === "ste") return "ste";
-  if (v === "survival"   || v === "sur") return "sur";
-  if (v === "thievery"   || v === "thi") return "thi";
-  return v;
+  return shortSkillKey(v) ?? v;
+}
+
+/** The 3-letter code for either spelling of a skill, or undefined if it is not one. */
+function shortSkillKey(k) {
+  return Object.keys(SHORT_TO_LABEL).find(s => s === k || SHORT_TO_LABEL[s].toLowerCase() === k);
 }
 
 /**
@@ -117,7 +102,7 @@ export function normalizeSkillKey(k) {
  */
 export function skillKeyVariants(k) {
   const raw = String(k ?? "").toLowerCase();
-  const short = Object.keys(SHORT_TO_LABEL).find(s => s === raw || SHORT_TO_LABEL[s].toLowerCase() === raw);
+  const short = shortSkillKey(raw);
   return short ? [SHORT_TO_LABEL[short].toLowerCase(), short] : [raw];
 }
 
@@ -171,7 +156,7 @@ export function selectStrike(strikes, rollKind, rollKey) {
 /**
  * Build an array of stunt modifier descriptors (plain objects).
  * Each descriptor has { label, modifier, type }.
- * Foundry Mod objects are instantiated by the caller (rolling.js).
+ * PF2e Modifier objects are instantiated by the caller (rolling.js).
  */
 export function buildStuntModifiers({ skillMod, currentAttack, spellAttackMod, rollKind, rollKey, coolBonus, tacticalRisk, challengeAdj, targetAC, mappedDC, isSpellAttack }) {
   const mods = [];
@@ -213,33 +198,15 @@ export function buildStuntModifiers({ skillMod, currentAttack, spellAttackMod, r
     mods.push({ label: `Stunt (challenge: ${tag})`, modifier: challenge, type: "untyped" });
   }
 
-  // Defense map shim (skill stunts only)
-  if (!isAttack && mappedDC != null && Number.isFinite(mappedDC)) {
-    const ac = Number(targetAC) || 0;
-    const dcAdj = ac - mappedDC;
+  // Defense map shim (skill stunts only). Without an AC there is nothing to map onto.
+  if (!isAttack && Number.isFinite(mappedDC) && targetAC) {
+    const dcAdj = targetAC - mappedDC;
     if (dcAdj) {
-      mods.push({ label: `Stunt (defense map ${mappedDC}→AC ${ac})`, modifier: dcAdj, type: "untyped" });
+      mods.push({ label: `Stunt (defense map ${mappedDC}→AC ${targetAC})`, modifier: dcAdj, type: "untyped" });
     }
   }
 
   return mods;
-}
-
-/**
- * Extract the d20 value from a roll result for display purposes.
- * Works with various FoundryVTT roll structures.
- */
-export function extractD20FromResult(result) {
-  const _d20Die = result?.roll?.dice?.find?.(d => d?.faces === 20) ?? null;
-  return Number(
-    _d20Die?.results?.[0]?.result ??
-    _d20Die?.results?.[0]?.value ??
-    _d20Die?.total ??
-    result?.roll?.terms?.find?.(t => t?.faces === 20)?.results?.[0]?.result ??
-    result?._ccsD20 ??
-    result?.roll?.d20 ??
-    0
-  );
 }
 
 /**
@@ -250,53 +217,31 @@ export function effectToText(v) {
   return (v ?? "").toString().trim();
 }
 
+const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
+
 /**
  * Build the data object for the chat card template (pure data transformation).
  */
-export function buildChatCardData({ degree, ctx, applied, poolSpent, advUsed, isPF2, d20 }) {
-  const degreeTxt = (degree != null && DEGREE_LABELS[degree]) ? DEGREE_LABELS[degree] : "—";
-
-  const appliedTargetText = effectToText(applied?.targetEffect);
-  const appliedSelfText = effectToText(applied?.selfEffect);
-  const hasAnyApplied = !!(appliedTargetText || appliedSelfText);
-
-  const extra = [];
-  if (advUsed && ctx?.rollTwice === "keep-higher") extra.push("🎲 Advantage consumed");
-  if (poolSpent) extra.push("🎬 Cinematic Pool spent (+1 degree/upgrade)");
-
-  const { displayFormula, displayTotal } = computeDisplayMath({
-    d20, skillMod: ctx?._skillMod, attackMod: ctx?._attackMod,
-    coolBonus: ctx?.coolBonus, tacticalRisk: ctx?.tacticalRisk,
-    challengeAdj: ctx?.challengeAdj, rollKind: ctx?.rollKind,
-  });
-
-  const challenge = Number(ctx?.challengeAdj ?? 0);
-  const challengeText = challenge ? (challenge > 0 ? `+${challenge}` : `${challenge}`) : "";
-  const actionName = ctx?.rollLabel ?? (ctx?.rollKey?.toUpperCase?.() ?? "Skill");
+export function buildChatCardData({ degree, ctx, applied, poolSpent, advUsed }) {
   const isAttack = String(ctx?.rollKind ?? "").toLowerCase() === "attack";
-
-  const appliedFallback = ((!applied || applied.drawCard || (!applied.targetEffect && !applied.selfEffect))
-    && (degreeTxt === "Critical Success" || degreeTxt === "Critical Failure"))
-    ? "Draw a Creative Stunt Card" : null;
+  const isCritical = degree === 0 || degree === 3;
+  const appliedTargetText = effectToText(applied?.targetEffect) || null;
+  const appliedSelfText = effectToText(applied?.selfEffect) || null;
+  const cool = Number(ctx?.coolBonus) || 0;
+  const challenge = Number(ctx?.challengeAdj) || 0;
 
   return {
-    displayFormula, displayTotal, d20, challengeText, actionName,
-    isPF2,
+    actionName: ctx?.rollLabel ?? (ctx?.rollKey ? String(ctx.rollKey).toUpperCase() : "Skill"),
     dc: isAttack ? (ctx?._dcStrike ?? ctx?.dc) : ctx?.dc,
-    dcStrike: ctx?._dcStrike ?? null,
-    dcDelta: (ctx?._dcStrike != null && ctx?.dc != null) ? (ctx._dcStrike - ctx.dc) : null,
-    degree: degreeTxt,
-    coolBonus: ctx?.coolBonus ?? 0,
-    coolNote: (ctx?.coolBonus ? `(+${ctx.coolBonus} Flavor)` : (ctx?.rollTwice === "keep-higher" ? "(Advantage used)" : "")),
-    rollTwice: ctx?.rollTwice === "keep-higher",
+    degreeKey: DEGREE_KEYS[degree] ?? null,
+    coolText: cool ? signed(cool) : null,
+    challengeText: challenge ? signed(challenge) : null,
     tacticalRisk: !!ctx?.tacticalRisk,
-    applied, appliedFallback,
-    spentPool: !!poolSpent,
     triggerLabel: ctx?.trigger?.label || null,
-    hasAnyApplied,
-    appliedTargetText: appliedTargetText || null,
-    appliedSelfText: appliedSelfText || null,
-    logExtras: extra.join(" • "),
+    poolSpent: !!poolSpent,
+    advantageUsed: !!advUsed && ctx?.rollTwice === "keep-higher",
+    appliedTargetText, appliedSelfText,
+    drawCard: isCritical && (!!applied?.drawCard || !(appliedTargetText || appliedSelfText)),
   };
 }
 
@@ -307,23 +252,17 @@ export function parseEntry(entry) {
   const t = (entry || "").trim();
   if (!t) return null;
   if (t === "drop-item") return { text: "drop-item" };
-  const parts = t.split(":").map(s => s.trim());
-  return { slug: parts[0], value: parts[1] ? Number(parts[1]) : null };
+  const [slug, value] = t.split(":").map(s => s.trim());
+  return { slug, value: Number(value) || null };
 }
 
 /**
  * Build a roll label from actor skill data (pure string lookup).
+ * `systemLabel` is used when the actor's own data has no label for the skill.
  */
-export function buildRollLabel(actor, rollKey) {
-  try {
-    const skills = actor?.system?.skills ?? actor?.skills ?? {};
-    const key = normalizeSkillKey(rollKey);
-    const k2 = String(rollKey ?? "").toLowerCase();
-    const sk = findSkill(skills, k2);
-    return sk?.label ?? sk?.name ?? SHORT_TO_LABEL[key] ?? (SHORT_TO_LABEL[k2] ?? "Skill");
-  } catch {
-    return "Skill";
-  }
+export function buildRollLabel(actor, rollKey, systemLabel = null) {
+  const skill = findSkill(actor?.system?.skills ?? actor?.skills, rollKey);
+  return skill?.label ?? skill?.name ?? systemLabel ?? SHORT_TO_LABEL[normalizeSkillKey(rollKey)] ?? "Skill";
 }
 
 /**
@@ -383,23 +322,6 @@ export function buildTriggerRules(triggerEffect, degree, triggerLabel = "CCS Tri
 }
 
 /**
- * Get flavor options based on system (pure data).
- */
-export function getFlavorOptionsForSystem(isPF2) {
-  return isPF2
-    ? [
-        { value: 0, label: "Plain" },
-        { value: 1, label: "Nice or Repeating (+1 circumstance)" },
-        { value: 2, label: "So Cool (+2 circumstance)" },
-      ]
-    : [
-        { value: 0, label: "Plain" },
-        { value: 1, label: "Nice or Repeating (Advantage)" },
-        { value: 2, label: "So Cool (Advantage +2)" },
-      ];
-}
-
-/**
  * Pure weakness effect application (degree bumps only, no async condition calls).
  * Returns { degree, degreeBumpTexts, conditionsToApply }.
  */
@@ -411,14 +333,14 @@ export function computeWeaknessEffects(weaknesses, degree) {
   for (const w of weaknesses) {
     const eff = w.effect || {};
     if (eff.type === "degree-bump") {
-      const bump = Number(eff.value ?? 1);
+      // The value is free text, and may be left over from another effect type
+      const parsed = Number.parseInt(eff.value, 10);
+      const bump = Number.isNaN(parsed) ? 1 : parsed;
       newDegree = clampDegree(newDegree ?? 1, bump);
-      degreeBumpTexts.push("Degree +" + bump + " (Actor Weakness)");
+      degreeBumpTexts.push(`Degree ${signed(bump)} (Actor Weakness)`);
     } else if (eff.type === "apply-condition") {
-      const slug = String(eff.value || "").trim();
-      if (slug) {
-        conditionsToApply.push({ slug, text: slug + " (Actor Weakness)" });
-      }
+      const { slug, value = null } = parseEntry(String(eff.value ?? "")) ?? {};
+      if (slug) conditionsToApply.push({ slug, value, text: `${slug}${value ? ` ${value}` : ""} (Actor Weakness)` });
     }
   }
 

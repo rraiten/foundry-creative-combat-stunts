@@ -10,6 +10,9 @@ export function getActorWeaknesses(actor) {
   // Copy: callers edit the list, and editing the live flag in place can stop the change being saved
   return structuredClone(actor.getFlag(MODULE_ID, FLAGS.WEAKNESSES) ?? []);
 }
+export async function setActorWeaknesses(actor, list) {
+  await actor.setFlag(MODULE_ID, FLAGS.WEAKNESSES, list);
+}
 export function actorHasWeaknesses(actor) {
   return getActorWeaknesses(actor).some(w => w && w.enabled);
 }
@@ -23,30 +26,38 @@ export async function importTemplatesToActor(actor, ids) {
   const tmpl = getWeaknessTemplates();
   const toAdd = tmpl.filter(t => ids.includes(t.id));
   const existing = getActorWeaknesses(actor);
-  await actor.setFlag(MODULE_ID, FLAGS.WEAKNESSES,
-    [...existing, ...toAdd.map(t => ({...t, id: foundry.utils.randomID(), enabled: true}))]);
+  await setActorWeaknesses(actor,
+    [...existing, ...toAdd.map(t => ({ ...t, id: foundry.utils.randomID(), enabled: true }))]);
 }
 
-// Matchers
+const lower = (v) => String(v ?? "").trim().toLowerCase();
+
+const SPELL_KEYS = ["spell-attack", "__spell_attack__"];
+
+/** Does a weakness match the declared stunt? `ctx.rollKind` is "skill", "attack" or "spell". */
 export function matchesWeakness(ctx, w) {
-  const kind = String(ctx?.rollKind || "").toLowerCase();  // "skill" | "attack" | "spell"
-  const key  = String(ctx?.rollKey  || "").toLowerCase();
-  const traits = (ctx?.traits || []).map(t => String(t).toLowerCase());
+  const kind = lower(ctx?.rollKind);
+  const rollKey = lower(ctx?.rollKey);
+  const traits = (ctx?.traits ?? []).map(lower);
+  const key = lower(w?.trigger?.key);
+  const trait = lower(w?.trigger?.trait);
+  // GMs type the name they see; the roll key may be an item id (5e attacks) or a short code (5e skills)
+  const namesRoll = () => key === rollKey || key === lower(ctx?.rollLabel);
 
   switch (w?.trigger?.kind) {
-    case "skill":   return kind === "skill"  && (!w.trigger.key || sameSkill(w.trigger.key, key));
-    case "attack":  if (kind !== "attack") return false;
-                    if (w.trigger.trait) return traits.includes(String(w.trigger.trait).toLowerCase());
-                    return !w.trigger.key || String(w.trigger.key).toLowerCase() === key;
-    case "spell":   {
-                      const isSpellRoll = kind === "spell" || (kind === "attack" && key === "__spell_attack__");
-                      if (!isSpellRoll) return false;
-                      return !w.trigger.key || String(w.trigger.key).toLowerCase() === key
-                        || key === "spell-attack" || key === "__spell_attack__";
-                    }
-    case "trait":   return !!w.trigger.trait && traits.includes(String(w.trigger.trait).toLowerCase());
-    case "condition": return traits.includes("cond:" + String(w.trigger.key || "").toLowerCase());
-    default:        return false;
+    case "skill":
+      return kind === "skill" && (!key || sameSkill(key, rollKey) || namesRoll());
+    case "attack":
+      return kind === "attack" && (trait ? traits.includes(trait) : !key || namesRoll());
+    case "spell":
+      return (kind === "spell" || (kind === "attack" && rollKey === "__spell_attack__"))
+        && (!key || key === rollKey || SPELL_KEYS.includes(rollKey));
+    case "trait": // the key box is accepted too, as both boxes are shown for every kind
+      return !!(trait || key) && traits.includes(trait || key);
+    case "condition":
+      return traits.includes(`cond:${key}`);
+    default:
+      return false;
   }
 }
 
@@ -64,7 +75,7 @@ export async function applyActorWeaknesses(adapter, ctx, target, degree) {
   const conditionTexts = [];
   for (const c of conditionsToApply) {
     try {
-      if (await adapter.applyCondition(target, c.slug) === false) continue;
+      if (await adapter.applyCondition(target, c.slug, c.value) === false) continue;
       conditionTexts.push(c.text);
     } catch (e) {
       console.warn("CCS Weakness apply-condition failed", e);

@@ -54,7 +54,7 @@ export function getSpellAttackModPF2(actor) {
     const fromStat =
       num(stat?.check?.mod) ?? num(stat?.modifier) ?? num(stat?.mod);
     if (fromStat != null) return fromStat;
-  } catch (_) {}
+  } catch { /* try the next source */ }
 
   try {
     const sys = actor.system || {};
@@ -71,7 +71,7 @@ export function getSpellAttackModPF2(actor) {
       const v = num(c);
       if (v != null) return v;
     }
-  } catch (_) {}
+  } catch { /* try the next source */ }
 
   try {
     const entries = actor?.spellcasting?.contents ?? actor?.spellcasting ?? [];
@@ -83,7 +83,7 @@ export function getSpellAttackModPF2(actor) {
         num(e?.attack?.mod);
       if (v != null) return v;
     }
-  } catch (_) {}
+  } catch { /* try the next source */ }
 
   return null;
 }

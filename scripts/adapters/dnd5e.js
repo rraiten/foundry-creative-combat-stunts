@@ -1,6 +1,6 @@
 // D&D 5e system adapter
-import { compute5eDegree, clampDegree, buildRollLabel } from "../logic.js";
-import { extractKeptD20 } from "./pf2e/rolling.js";
+import { compute5eDegree, buildRollLabel, parseCoolTier } from "../logic.js";
+import { extractKeptD20 } from "../dice.js";
 import { applyStatus5eLocal } from "./dnd5e-status.js";
 import { requestGM } from "../socket.js";
 import { actorHasWeaknesses, applyActorWeaknesses } from "../weakness/logic.js";
@@ -25,6 +25,9 @@ export function findAttackItem(actor, key) {
   return attackItems(actor).find(i => i.id.toLowerCase() === k) ?? null;
 }
 
+/** dnd5e keeps skill names in its config, not on the actor. */
+export const skillLabel5e = (key) => globalThis.CONFIG?.DND5E?.skills?.[key]?.label ?? null;
+
 function rollSkill5e(actor, skill, advantage) {
   if (!usesConfigRolls()) return actor.rollSkill(skill, { advantage, fastForward: true, chatMessage: false });
   // Only pass advantage when set, so the actor's own advantage is not overridden
@@ -41,7 +44,7 @@ function rollAttack5e(item, advantage) {
 export class DnD5eAdapter {
   async buildContext({ actor, target, options }) {
     const rollKind = (options?.rollKind ?? "skill").toLowerCase();
-    let rollKey = options?.rollKey ?? (rollKind === "perception" ? "prc" : "acr");
+    const rollKey = options?.rollKey ?? (rollKind === "perception" ? "prc" : "acr");
 
     // DC: override > auto (AC) > 12
     const autoDC =
@@ -55,11 +58,12 @@ export class DnD5eAdapter {
       target,
       rollKind,
       rollKey,
-      rollLabel: buildRollLabel(actor, rollKey),
+      rollLabel: buildRollLabel(actor, rollKey, skillLabel5e(rollKey)),
       dc,
       rollMode: "normal",
       rollTwice: null,
       coolBonus: 0,
+      trigger: null,
       challengeAdj: Number(options?.challengeAdj) || 0,
       traits: [
         ...(options?.traits ?? []),
@@ -69,14 +73,11 @@ export class DnD5eAdapter {
   }
 
   async applyPreRollAdjustments(ctx, { coolTier, chooseAdvNow }) {
-    const tier = Number(coolTier ?? 0);
-    ctx.coolBonus = tier === 2 ? 2 : tier === 1 ? 1 : 0;
-    if (chooseAdvNow) {
+    ctx.coolBonus = parseCoolTier(coolTier);
+    if (chooseAdvNow) { // Advantage replaces the flavor bonus
       ctx.rollMode = "advantage";
       ctx.rollTwice = "keep-higher";
       ctx.coolBonus = 0;
-    } else {
-      ctx.rollMode = "normal";
     }
     return ctx;
   }
@@ -120,33 +121,19 @@ export class DnD5eAdapter {
     if (challengeAdj > 0) formula += ` + ${challengeAdj} (Challenge)`;
     if (challengeAdj < 0) formula += ` - ${Math.abs(challengeAdj)} (Challenge)`;
 
-    // Extract kept d20 for advantage/disadvantage handling
-    const d20 = extractKeptD20({ roll }) ?? Number(roll?.dice?.find?.(d => d.faces === 20)?.results?.[0]?.result ?? NaN);
-
-    // Modifier the system applied, for the card's display math
-    ctx._skillMod = ctx._attackMod = Number.isFinite(d20) ? baseTotal - d20 : 0;
-
-    return { total, formula, roll, _ccsD20: Number.isFinite(d20) ? d20 : undefined };
+    return { total, formula, roll, _ccsD20: extractKeptD20({ roll }) ?? undefined };
   }
 
   async degreeOfSuccess(result, ctx) {
     if (!result) return null;
-    // Use extractKeptD20 for proper advantage/disadvantage d20 extraction
-    const nat = Number(result?._ccsD20 ?? extractKeptD20(result) ?? NaN);
-    const dc = Number(ctx?.dc ?? 12);
-    return compute5eDegree(result.total, dc, nat);
+    return compute5eDegree(result.total, Number(ctx?.dc ?? 12), extractKeptD20(result));
   }
-
-  async applyCinematicUpgrade(degree, ctx, { poolSpent } = {}) {
-    if (!poolSpent || degree == null) return degree;
-    return clampDegree(degree, 1);
-  }
-  async applyTacticalUpgrade(degree, ctx) { return degree; }
 
   async applyOutcome({ actor, target, ctx, degree, tacticalRisk }) {
     if (!tacticalRisk) return { degree };
     if (degree >= 2) {
-      ui.notifications?.info(game.i18n.format("CCS.Notify.OffBalance", { target: target?.name ?? "Target" }));
+      if (!target) return { degree };
+      ui.notifications?.info(game.i18n.format("CCS.Notify.OffBalance", { target: target.name }));
       const texts = ["Off-balance (CCS)"];
       if (actorHasWeaknesses(target)) {
         const wr = await applyActorWeaknesses(this, ctx, target, degree);
@@ -164,9 +151,11 @@ export class DnD5eAdapter {
   async applyCondition(actor, slug) {
     if (game.user?.isGM || actor?.isOwner !== false) return applyStatus5eLocal(actor, slug);
     const res = await requestGM("condition", { actorUuid: actor.uuid, slug });
-    if (!res.ok) ui.notifications?.warn(res.reason || game.i18n.format("CCS.Notify.ConditionFail", { slug }));
+    if (!res.ok) {
+      ui.notifications?.warn(res.reason
+        ? game.i18n.localize(res.reason)
+        : game.i18n.format("CCS.Notify.ConditionFail", { slug }));
+    }
     return !!res.ok;
   }
 }
-
-export default DnD5eAdapter;

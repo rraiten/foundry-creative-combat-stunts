@@ -3,5 +3,10 @@ export default defineConfig({
   test: {
     include: ["tests/**/*.test.js"],
     globals: true,
+    coverage: {
+      include: ["scripts/**"],
+      reporter: ["text", "html"],
+      thresholds: { statements: 90, lines: 90, functions: 90, branches: 80 },
+    },
   },
 });

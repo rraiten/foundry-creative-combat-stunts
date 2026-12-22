@@ -50,3 +50,24 @@ describe("parseEntry", () => {
     expect(parseEntry("   ")).toBeNull();
   });
 });
+
+describe("parseEntry edge cases", () => {
+  it("handles numeric-only input", () => {
+    expect(parseEntry("123")).toEqual({ slug: "123", value: null });
+  });
+
+  it("handles colon at end (empty value) — Number('') is 0 which is falsy", () => {
+    // "prone:".split(":") = ["prone", ""], parts[1] = "" which is falsy → value: null
+    expect(parseEntry("prone:")).toEqual({ slug: "prone", value: null });
+  });
+
+  it("handles colon at start", () => {
+    expect(parseEntry(":2")).toEqual({ slug: "", value: 2 });
+  });
+});
+
+describe("parseEntry: free text", () => {
+  it("never produces NaN", () => {
+    expect(parseEntry("frightened:lots")).toEqual({ slug: "frightened", value: null });
+  });
+});

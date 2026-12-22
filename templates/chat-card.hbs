@@ -1,13 +1,15 @@
 <div class="ccs-card">
   <h3>{{localize "CCS.Outcome.CreativeStunt"}}</h3>
-  <p><b>{{actorName}}</b> vs <b>{{targetName}}</b></p>
-  <p><b>{{localize "CCS.Outcome.Action"}}</b> {{actionName}} • vs DC <span class="ccs-dc" data-dc="{{dc}}">??</span></p>
+  <p><b>{{actorName}}</b>{{#if targetName}} {{localize "CCS.Outcome.Versus"}} <b>{{targetName}}</b>{{/if}}</p>
+  <p><b>{{localize "CCS.Outcome.Action"}}</b> {{actionName}} • {{localize "CCS.Outcome.VersusDC"}} <span class="ccs-dc" data-dc="{{dc}}">??</span></p>
 
-  <p>{{localize "CCS.Outcome.Outcome"}} <b>{{degree}}</b>
+  <p>{{localize "CCS.Outcome.Outcome"}} <b>{{#if degreeKey}}{{localize degreeKey}}{{else}}—{{/if}}</b>
+    {{#if coolText}} • {{localize "CCS.UI.Flavor"}} {{coolText}}{{/if}}
+    {{#if challengeText}} • {{localize "CCS.UI.Challenge"}} {{challengeText}}{{/if}}
     {{#if tacticalRisk}} • <i>{{localize "CCS.Outcome.TacticalRisk"}}</i>{{/if}}
     {{#if triggerLabel}} • {{localize "CCS.Outcome.Trigger"}} <b>{{triggerLabel}}</b>{{/if}}
-    {{#if spentPool}} • {{localize "CCS.Outcome.Upgrade"}}{{/if}}
-    {{#if logExtras}} • {{logExtras}}{{/if}}
+    {{#if advantageUsed}} • 🎲 {{localize "CCS.Outcome.AdvantageUsed"}}{{/if}}
+    {{#if poolSpent}} • 🎬 {{localize "CCS.Outcome.PoolSpent"}}{{/if}}
   </p>
 
   {{#if showRoll}}
@@ -20,20 +22,13 @@
     </div>
   {{/if}}
 
-  {{!-- Applied block with clear separation --}}
-  {{#if hasAnyApplied}}
-    {{#if appliedTargetText}}
-      <p><i>{{localize "CCS.Outcome.AppliedToTarget"}}</i> {{appliedTargetText}}</p>
-    {{/if}}
-    {{#if appliedSelfText}}
-      <p><i>{{localize "CCS.Outcome.AppliedToSelf"}}</i> {{appliedSelfText}}</p>
-    {{/if}}
+  {{#if appliedTargetText}}
+    <p><i>{{localize "CCS.Outcome.AppliedToTarget"}}</i> {{appliedTargetText}}</p>
   {{/if}}
-  {{#if appliedFallback}}
-    <p><i>{{localize "CCS.Outcome.Applied"}}</i> {{appliedFallback}}</p>
+  {{#if appliedSelfText}}
+    <p><i>{{localize "CCS.Outcome.AppliedToSelf"}}</i> {{appliedSelfText}}</p>
   {{/if}}
-
-
-
-
+  {{#if drawCard}}
+    <p><i>{{localize "CCS.UI.DrawStuntCard"}}</i></p>
+  {{/if}}
 </div>

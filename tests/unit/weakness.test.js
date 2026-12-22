@@ -117,3 +117,122 @@ describe("matchesWeakness", () => {
     expect(matchesWeakness(ctx, null)).toBe(false);
   });
 });
+
+describe("matchesWeakness: traits edge cases", () => {
+  it("handles ctx.traits = undefined", () => {
+    const ctx = { rollKind: "skill", rollKey: "ath", traits: undefined };
+    const w = { trigger: { kind: "trait", trait: "trip" } };
+    expect(matchesWeakness(ctx, w)).toBe(false);
+  });
+
+  it("handles ctx.traits = null", () => {
+    const ctx = { rollKind: "skill", rollKey: "ath", traits: null };
+    const w = { trigger: { kind: "trait", trait: "trip" } };
+    expect(matchesWeakness(ctx, w)).toBe(false);
+  });
+
+  it("handles ctx without traits property", () => {
+    const ctx = { rollKind: "attack", rollKey: "sword" };
+    const w = { trigger: { kind: "attack", trait: "visual" } };
+    expect(matchesWeakness(ctx, w)).toBe(false);
+  });
+});
+
+describe("matchesWeakness: spell attack via __spell_attack__ key", () => {
+  it("matches spell trigger when rollKind=attack and rollKey=__spell_attack__", () => {
+    const ctx = { rollKind: "attack", rollKey: "__spell_attack__", traits: [] };
+    const w = { trigger: { kind: "spell", key: "spell-attack" } };
+    expect(matchesWeakness(ctx, w)).toBe(true);
+  });
+
+  it("matches spell trigger with no key when using __spell_attack__", () => {
+    const ctx = { rollKind: "attack", rollKey: "__spell_attack__", traits: [] };
+    const w = { trigger: { kind: "spell" } };
+    expect(matchesWeakness(ctx, w)).toBe(true);
+  });
+
+  it("does NOT match attack trigger for __spell_attack__ (spell trigger only)", () => {
+    const ctx = { rollKind: "attack", rollKey: "__spell_attack__", traits: [] };
+    const w = { trigger: { kind: "attack", key: "longsword" } };
+    expect(matchesWeakness(ctx, w)).toBe(false);
+  });
+
+  it("matches spell trigger with key=__spell_attack__", () => {
+    const ctx = { rollKind: "attack", rollKey: "__spell_attack__", traits: [] };
+    const w = { trigger: { kind: "spell", key: "__spell_attack__" } };
+    expect(matchesWeakness(ctx, w)).toBe(true);
+  });
+
+  it("still matches normal spell rollKind", () => {
+    const ctx = { rollKind: "spell", rollKey: "fireball", traits: [] };
+    const w = { trigger: { kind: "spell" } };
+    expect(matchesWeakness(ctx, w)).toBe(true);
+  });
+});
+
+describe("matchesWeakness: attack trigger vs spell attack", () => {
+  it("attack trigger with no key matches __spell_attack__ (any attack)", () => {
+    const ctx = { rollKind: "attack", rollKey: "__spell_attack__", traits: [] };
+    const w = { trigger: { kind: "attack" } };
+    expect(matchesWeakness(ctx, w)).toBe(true);
+  });
+
+  it("attack trigger with specific key does NOT match __spell_attack__", () => {
+    const ctx = { rollKind: "attack", rollKey: "__spell_attack__", traits: [] };
+    const w = { trigger: { kind: "attack", key: "longsword" } };
+    expect(matchesWeakness(ctx, w)).toBe(false);
+  });
+});
+
+describe("weakness accessor functions", () => {
+  // These are thin wrappers around getFlag — test through matchesWeakness integration
+  it("matchesWeakness returns false when weakness has no trigger", () => {
+    const ctx = { rollKind: "skill", rollKey: "ath", traits: [] };
+    expect(matchesWeakness(ctx, {})).toBe(false);
+    expect(matchesWeakness(ctx, { trigger: null })).toBe(false);
+  });
+
+  it("matchesWeakness handles trigger with no kind", () => {
+    const ctx = { rollKind: "skill", rollKey: "ath", traits: [] };
+    expect(matchesWeakness(ctx, { trigger: {} })).toBe(false);
+    expect(matchesWeakness(ctx, { trigger: { kind: null } })).toBe(false);
+  });
+});
+
+describe("matchesWeakness: condition trigger edge cases", () => {
+  it("condition trigger with empty key matches cond: prefix", () => {
+    const ctx = { rollKind: "skill", rollKey: "ath", traits: ["cond:"] };
+    const w = { trigger: { kind: "condition", key: "" } };
+    expect(matchesWeakness(ctx, w)).toBe(true);
+  });
+
+  it("condition trigger with key matches specific condition", () => {
+    const ctx = { rollKind: "skill", rollKey: "ath", traits: ["cond:frightened"] };
+    const w = { trigger: { kind: "condition", key: "frightened" } };
+    expect(matchesWeakness(ctx, w)).toBe(true);
+  });
+
+  it("condition trigger does not match without cond: prefix", () => {
+    const ctx = { rollKind: "skill", rollKey: "ath", traits: ["frightened"] };
+    const w = { trigger: { kind: "condition", key: "frightened" } };
+    expect(matchesWeakness(ctx, w)).toBe(false);
+  });
+});
+
+describe("matchesWeakness: what GMs type", () => {
+  it("matches a 5e attack by weapon name, as the roll key is an item id", () => {
+    const ctx = { rollKind: "attack", rollKey: "abc123", rollLabel: "Longsword" };
+    expect(matchesWeakness(ctx, { trigger: { kind: "attack", key: " longsword " } })).toBe(true);
+    expect(matchesWeakness(ctx, { trigger: { kind: "attack", key: "dagger" } })).toBe(false);
+  });
+
+  it("matches a 5e-only skill by name", () => {
+    const ctx = { rollKind: "skill", rollKey: "per", rollLabel: "Persuasion" };
+    expect(matchesWeakness(ctx, { trigger: { kind: "skill", key: "persuasion" } })).toBe(true);
+  });
+
+  it("accepts a trait typed into the key box", () => {
+    expect(matchesWeakness({ traits: ["visual"] }, { trigger: { kind: "trait", key: "visual" } })).toBe(true);
+    expect(matchesWeakness({ traits: ["visual"] }, { trigger: { kind: "trait" } })).toBe(false);
+  });
+});

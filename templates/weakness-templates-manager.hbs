@@ -14,54 +14,34 @@
     <tbody>
       {{#each templates as |w|}}
       <tr>
+        <td><input type="text" value="{{w.label}}" data-id="{{w.id}}" data-field="label"/></td>
         <td>
-          <input type="text"
-                 value="{{w.label}}"
-                 data-id="{{w.id}}"
-                 data-field="label"
-                 title="Display name for this weakness template (GM-facing only)."/>
-        </td>
-        <td>
-          <select data-id="{{w.id}}"
-                  data-field="trigger.kind"
-                  title="Which type of stunt must match to trigger this weakness.">
-                          <option value="attack" {{#if (eq w.trigger.kind "attack")}}selected{{/if}}    title="Stunts treated as attacks (e.g., strike-like stunts).">attack</option>
-              <option value="skill" {{#if (eq w.trigger.kind "skill")}}selected{{/if}}     title="Skill-based stunts (e.g., Athletics, Acrobatics).">skill</option>
-              <option value="spell" {{#if (eq w.trigger.kind "spell")}}selected{{/if}}     title="Spell attack stunts (use key 'spell-attack' to match).">spell</option>
-              <option value="trait" {{#if (eq w.trigger.kind "trait")}}selected{{/if}}     title="Match by a stunt trait (e.g., 'visual', 'trip').">trait</option>
-              <option value="condition" {{#if (eq w.trigger.kind "condition")}}selected{{/if}} title="Match by a condition tag already on the stunt (e.g., 'frightened').">condition</option>
+          <select data-id="{{w.id}}" data-field="trigger.kind" title="{{localize "CCS.UI.TriggerKindTooltip"}}">
+            <option value="attack" {{#if (eq w.trigger.kind "attack")}}selected{{/if}}>attack</option>
+            <option value="skill" {{#if (eq w.trigger.kind "skill")}}selected{{/if}}>skill</option>
+            <option value="spell" {{#if (eq w.trigger.kind "spell")}}selected{{/if}}>spell</option>
+            <option value="trait" {{#if (eq w.trigger.kind "trait")}}selected{{/if}}>trait</option>
+            <option value="condition" {{#if (eq w.trigger.kind "condition")}}selected{{/if}}>condition</option>
           </select>
         </td>
         <td>
-          <input type="text"
-                 value="{{w.trigger.key}}"
-                 placeholder="key"
-                 data-id="{{w.id}}"
-                 data-field="trigger.key"
-                 title="Optional. For skill: use the skill slug (e.g., 'athletics'). For spell: 'spell-attack'. For condition: the condition slug. Leave empty if using trait-only."/>
-          <input type="text"
-                 value="{{w.trigger.trait}}"
-                 placeholder="trait"
-                 data-id="{{w.id}}"
-                 data-field="trigger.trait"
-                 title="Optional trait filter for attack/trait kinds (e.g., 'visual', 'trip'). Leave empty if not needed."/>
+          <input type="text" value="{{w.trigger.key}}" data-id="{{w.id}}" data-field="trigger.key"
+                 placeholder="{{localize "CCS.UI.KeyPlaceholder"}}" title="{{localize "CCS.UI.KeyTooltip"}}"/>
+          <input type="text" value="{{w.trigger.trait}}" data-id="{{w.id}}" data-field="trigger.trait"
+                 placeholder="{{localize "CCS.UI.TraitPlaceholder"}}" title="{{localize "CCS.UI.TraitTooltip"}}"/>
         </td>
         <td>
-          <select data-id="{{w.id}}"
-                  data-field="effect.type"
-                  title="What happens when the weakness triggers.">
-                          <option value="apply-condition" {{#if (eq w.effect.type "apply-condition")}}selected{{/if}} title="Applies a PF2e condition to the target (value = condition slug, e.g., 'dazzled').">apply-condition</option>
-              <option value="degree-bump" {{#if (eq w.effect.type "degree-bump")}}selected{{/if}}     title="Shifts degree of success by +N (value = number). Capped at crit.">degree-bump</option>
+          <select data-id="{{w.id}}" data-field="effect.type" title="{{localize "CCS.UI.EffectTooltip"}}">
+            <option value="apply-condition" {{#if (eq w.effect.type "apply-condition")}}selected{{/if}}>apply-condition</option>
+            <option value="degree-bump" {{#if (eq w.effect.type "degree-bump")}}selected{{/if}}>degree-bump</option>
           </select>
-          <input type="text"
-                 value="{{w.effect.value}}"
-                 placeholder="value"
-                 data-id="{{w.id}}"
-                 data-field="effect.value"
-                 title="For apply-condition: condition slug (e.g., 'dazzled'). For degree-bump: a number (e.g., 1)."/>
+          <input type="text" value="{{w.effect.value}}" data-id="{{w.id}}" data-field="effect.value"
+                 placeholder="{{localize "CCS.UI.ValuePlaceholder"}}" title="{{localize "CCS.UI.ValueTooltip"}}"/>
         </td>
-        <td><button type="button" data-action="delete" data-id="{{w.id}}" title="Delete this template">🗑</button></td>
+        <td><button type="button" data-action="delete" data-id="{{w.id}}" title="{{localize "CCS.UI.Delete"}}">🗑</button></td>
       </tr>
+      {{else}}
+      <tr><td colspan="6"><i>{{localize "CCS.UI.EmptyList"}}</i></td></tr>
       {{/each}}
     </tbody>
   </table>

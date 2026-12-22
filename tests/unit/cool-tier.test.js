@@ -42,3 +42,9 @@ describe("parseCoolTier", () => {
     expect(parseCoolTier(undefined)).toBe(0);
   });
 });
+
+describe("parseCoolTier: values from macros", () => {
+  it.each([["2", 2], ["1", 1], [NaN, 0], [7, 2], [-1, 0]])("reads %j as %d", (value, tier) => {
+    expect(parseCoolTier(value)).toBe(tier);
+  });
+});

@@ -1,30 +1,21 @@
-// Shared dialog helpers used by stunt, rider, and pool dialogs
+// Shared dialog helpers used by the stunt, rider, and pool dialogs
 
-export function openSimpleDialogV2({ title, content, buttons = [] }) {
-  const D2 = foundry?.applications?.api?.DialogV2;
-  if (!D2) return null;
-
-  const btns = (buttons || [])
-    .filter(b => b && b.action && b.label)
-    .map(b => ({
-      action: b.action,
-      label:  b.label,
-      default: !!b.default,
-      callback: typeof b.callback === "function" ? b.callback : undefined
-    }));
-
-  if (btns.length === 0) {
-    btns.push({ action: "ok", label: "OK", default: true });
-  }
-
-  const dlg = new D2({
+/**
+ * Open a DialogV2.
+ * `onRender` receives the root element: rendering is asynchronous, so dlg.element does not exist
+ * yet when this function returns.
+ */
+export function openSimpleDialogV2({ title, content, buttons, onRender, onClose }) {
+  const dlg = new foundry.applications.api.DialogV2({
     window: { title, resizable: false },
     position: { width: 420 },
     content,
-    buttons: btns,
+    buttons,
   });
-  dlg.render(true);
-  try { setTimeout(() => { const el = dlg?.element?.querySelector?.('[data-action="roll"],[data-button="roll"],button.primary,button.default'); el?.focus?.(); }, 10); } catch(_) {}
+  if (onClose) dlg.addEventListener("close", onClose, { once: true });
+  Promise.resolve(dlg.render(true))
+    .then(() => { if (dlg.element) onRender?.(dlg.element); })
+    .catch(e => console.error("CCS: Dialog failed to render", e));
   return dlg;
 }
 
@@ -39,25 +30,28 @@ export function chooseRiderDialog(kind = "success") {
     const options = RIDER_PRESETS[kind]
       .map(r => `<option value="${r}">${r.replace(":", " ")}</option>`).join("");
     const content = `
-      <p>${game.i18n.localize("CCS.UI.RiderPrompt")}</p>
-      <select name="rider" style="width:100%">${options}</select>
-      <input type="text" name="custom" placeholder="${game.i18n.localize("CCS.UI.RiderCustom")}" style="width:100%"/>
+      <p>${game.i18n.localize(kind === "failure" ? "CCS.UI.RiderPromptSelf" : "CCS.UI.RiderPromptTarget")}</p>
+      <select name="rider" aria-label="${game.i18n.localize("CCS.UI.Rider")}">${options}</select>
+      <input type="text" name="custom" placeholder="${game.i18n.localize("CCS.UI.RiderCustom")}"/>
     `;
-    let dlg = null;
-    const read = (name) => dlg?.element?.querySelector?.(`[name="${name}"]`)?.value?.trim();
-    dlg = openSimpleDialogV2({
-      title: game.i18n.format("CCS.UI.ChooseRider", { kind }),
-      content,
+    const dlg = openSimpleDialogV2({
+      title: game.i18n.localize("CCS.UI.ChooseRider"),
+      content: `<div class="ccs-rider">${content}</div>`,
       buttons: [
         {
           action: "ok", label: game.i18n.localize("CCS.UI.Apply"), default: true,
-          callback: () => resolve(read("custom") || read("rider") || null),
+          callback: () => {
+            const read = (name) => dlg.element?.querySelector(`[name="${name}"]`)?.value.trim();
+            resolve(read("custom") || read("rider") || null);
+          },
         },
-        { action: "cancel", label: game.i18n.localize("CCS.UI.Cancel"), callback: () => resolve(null) },
+        {
+          action: "default", callback: () => resolve(null),
+          label: game.i18n.format("CCS.UI.UseDefaultRider", { rider: RIDER_PRESETS[kind][0] }),
+        },
       ],
+      // Closing the window (X or Escape) must also resolve, or the stunt never finishes
+      onClose: () => resolve(null),
     });
-    // Closing the window (X or Escape) must also resolve, or the stunt never finishes
-    if (dlg) dlg.addEventListener("close", () => resolve(null), { once: true });
-    else resolve(null);
   });
 }

@@ -23,16 +23,42 @@ describe("normalizeSkillKey", () => {
     expect(normalizeSkillKey("ATH")).toBe("ath");
   });
 
-  it("passes through unmapped skills as lowercase", () => {
-    expect(normalizeSkillKey("arcana")).toBe("arcana");
-    expect(normalizeSkillKey("occultism")).toBe("occultism");
-    expect(normalizeSkillKey("diplomacy")).toBe("diplomacy");
-    expect(normalizeSkillKey("arc")).toBe("arc");
+  it("shortens every PF2e skill", () => {
+    expect(normalizeSkillKey("arcana")).toBe("arc");
+    expect(normalizeSkillKey("Occultism")).toBe("occ");
+  });
+
+  it("passes through anything else, such as lore skills, in lower case", () => {
+    expect(normalizeSkillKey("Warfare-Lore")).toBe("warfare-lore");
   });
 
   it("handles null/undefined/empty", () => {
     expect(normalizeSkillKey(null)).toBe("");
     expect(normalizeSkillKey(undefined)).toBe("");
     expect(normalizeSkillKey("")).toBe("");
+  });
+});
+
+describe("normalizeSkillKey: substrings and near-matches", () => {
+  it("does not match substring 'acro' (not a valid key)", () => {
+    expect(normalizeSkillKey("acro")).toBe("acro"); // pass-through
+  });
+
+  it("does not match 'ath1' (not a valid key)", () => {
+    expect(normalizeSkillKey("ath1")).toBe("ath1");
+  });
+
+  it("does not match 'stealthy' (substring of stealth)", () => {
+    expect(normalizeSkillKey("stealthy")).toBe("stealthy");
+  });
+});
+
+describe("normalizeSkillKey edge cases", () => {
+  it("handles numeric input", () => {
+    expect(normalizeSkillKey(42)).toBe("42");
+  });
+
+  it("handles object input", () => {
+    expect(normalizeSkillKey({})).toBe("[object object]");
   });
 });

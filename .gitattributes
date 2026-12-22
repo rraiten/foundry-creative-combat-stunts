@@ -16,6 +16,7 @@ tests                   export-ignore
 # Node & misc
 node_modules            export-ignore
 .npmrc                  export-ignore
+eslint.config.js        export-ignore
 .eslintrc.*             export-ignore
 .prettier*              export-ignore
 .editorconfig           export-ignore

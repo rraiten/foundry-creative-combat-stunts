@@ -10,5 +10,8 @@ export function renderTemplateCompat(path, data) {
 export const FormApplicationV1 =
   globalThis.foundry?.appv1?.api?.FormApplication ?? globalThis.FormApplication ?? class {};
 
-/** The V1 Dialog class (namespaced from v13 on). */
-export const getDialogV1 = () => globalThis.foundry?.appv1?.api?.Dialog ?? globalThis.Dialog;
+/** Render hooks pass a jQuery object from V1 applications and an HTMLElement from V2 ones. */
+export const toElement = (html) => html?.[0] ?? html ?? null;
+
+export const getSystemId = () => globalThis.game?.system?.id ?? "";
+export const isPF2 = () => getSystemId() === "pf2e";

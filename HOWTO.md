@@ -54,8 +54,10 @@ The module ships with a few examples so the manager is never empty:
 ---
 
 ## 5. Testing Tips
-- Weaknesses apply only if **enabled** (checkbox on).  
+- Weaknesses apply only if **enabled** (✓ in the first column).  
 - Weaknesses fire on a **success or critical success** with **Tactical Risk enabled**.
+- **Key** can be a skill (`athletics`), an attack (`longsword`) or a condition (`prone`), as named on the sheet.
+- Conditions can have a value, e.g. `frightened:2` (PF2e).
 - For a trait weakness (e.g. `visual`), type the trait into **Stunt traits** in the stunt dialog.
 - Players' stunts need a **GM connected** to affect enemies or spend pool tokens.  
 - To test degree bumps: set DCs so you succeed by just a few points → see Success → Crit Success upgrades.  

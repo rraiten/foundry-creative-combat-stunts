@@ -94,7 +94,7 @@ describe("PF2e: outcomes", () => {
     const applied = await new PF2eAdapter().applyOutcome({ actor: {}, target, ctx, degree: 3, tacticalRisk: true });
     expect(target.toggleCondition).toHaveBeenCalledWith("prone", { active: true });
     expect(applied.targetEffect).toEqual(["prone (Actor Weakness)"]);
-    expect(buildChatCardData({ degree: 3, ctx, applied }).appliedFallback).toBeTruthy();
+    expect(buildChatCardData({ degree: 3, ctx, applied }).drawCard).toBe(true);
   });
 
   it("does not claim an effect that failed to apply", async () => {

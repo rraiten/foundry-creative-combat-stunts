@@ -122,3 +122,70 @@ describe("buildStuntModifiers", () => {
     expect(mods.find(m => m.label.includes("defense map"))).toBeUndefined();
   });
 });
+
+describe("buildStuntModifiers: spell attack edge cases", () => {
+  it("skips spell attack shim when spellAttackMod is null", () => {
+    const mods = buildStuntModifiers({ isSpellAttack: true, spellAttackMod: null, currentAttack: 10, rollKind: "attack" });
+    expect(mods.find(m => m.label.includes("spell attack"))).toBeUndefined();
+  });
+
+  it("skips spell attack shim when spellAttackMod is NaN", () => {
+    const mods = buildStuntModifiers({ isSpellAttack: true, spellAttackMod: NaN, currentAttack: 10, rollKind: "attack" });
+    expect(mods.find(m => m.label.includes("spell attack"))).toBeUndefined();
+  });
+
+  it("skips spell attack shim when delta is 0", () => {
+    const mods = buildStuntModifiers({ isSpellAttack: true, spellAttackMod: 10, currentAttack: 10, rollKind: "attack" });
+    expect(mods.find(m => m.label.includes("spell attack"))).toBeUndefined();
+  });
+});
+
+describe("buildStuntModifiers: negative values", () => {
+  it("handles negative skillMod with positive currentAttack", () => {
+    const mods = buildStuntModifiers({ skillMod: -5, currentAttack: 3, rollKind: "skill", rollKey: "ath" });
+    const remap = mods.find(m => m.label.includes("skill→strike"));
+    expect(remap.modifier).toBe(-8); // -5 - 3
+  });
+
+  it("handles negative currentAttack", () => {
+    const mods = buildStuntModifiers({ skillMod: 5, currentAttack: -3, rollKind: "skill", rollKey: "ath" });
+    const remap = mods.find(m => m.label.includes("skill→strike"));
+    expect(remap.modifier).toBe(8); // 5 - (-3)
+  });
+
+  it("handles both negative", () => {
+    const mods = buildStuntModifiers({ skillMod: -2, currentAttack: -5, rollKind: "skill", rollKey: "ath" });
+    const remap = mods.find(m => m.label.includes("skill→strike"));
+    expect(remap.modifier).toBe(3); // -2 - (-5)
+  });
+});
+
+describe("buildStuntModifiers: challenge labels", () => {
+  it("labels +2 as weakness (not major)", () => {
+    const mods = buildStuntModifiers({ challengeAdj: 2, rollKind: "skill" });
+    expect(mods[0].label).toContain("weakness");
+    expect(mods[0].label).not.toContain("major");
+  });
+
+  it("labels -2 as resistance (not major)", () => {
+    const mods = buildStuntModifiers({ challengeAdj: -2, rollKind: "skill" });
+    expect(mods[0].label).toContain("resistance");
+    expect(mods[0].label).not.toContain("major");
+  });
+
+  it("labels +1 as weakness", () => {
+    const mods = buildStuntModifiers({ challengeAdj: 1, rollKind: "skill" });
+    expect(mods[0].label).toContain("weakness");
+  });
+
+  it("labels -1 as resistance", () => {
+    const mods = buildStuntModifiers({ challengeAdj: -1, rollKind: "skill" });
+    expect(mods[0].label).toContain("resistance");
+  });
+});
+
+describe("buildStuntModifiers: target without an AC", () => {
+  it.each([null, 0, undefined])("skips the defense map when AC is %s", (targetAC) => {
+    expect(buildStuntModifiers({ rollKind: "skill", targetAC, mappedDC: 20 })).toEqual([]);
+  });
+});

@@ -42,7 +42,7 @@ describe("spendCinematicToken", () => {
     });
     const result = await spendCinematicToken(combat, "player1");
     expect(result.ok).toBe(false);
-    expect(result.reason).toBe("Pool disabled");
+    expect(result.reason).toBe("CCS.Pool.Disabled");
   });
 
   it("returns error when no tokens remaining", async () => {
@@ -52,7 +52,7 @@ describe("spendCinematicToken", () => {
     });
     const result = await spendCinematicToken(combat, "player1");
     expect(result.ok).toBe(false);
-    expect(result.reason).toBe("No tokens left");
+    expect(result.reason).toBe("CCS.Pool.Empty");
   });
 
   it("returns error when actor already spent", async () => {
@@ -62,7 +62,7 @@ describe("spendCinematicToken", () => {
     });
     const result = await spendCinematicToken(combat, "player1");
     expect(result.ok).toBe(false);
-    expect(result.reason).toBe("Already used this encounter");
+    expect(result.reason).toBe("CCS.Pool.AlreadyUsed");
   });
 
   it("handles permission denied gracefully (player can't write combat flags)", async () => {
@@ -72,13 +72,13 @@ describe("spendCinematicToken", () => {
     }, true); // throwOnWrite = true
     const result = await spendCinematicToken(combat, "player1");
     expect(result.ok).toBe(false);
-    expect(result.reason).toContain("Permission denied");
+    expect(result.reason).toBe("CCS.Pool.PermissionDenied");
   });
 
   it("returns error when combat is null", async () => {
     const result = await spendCinematicToken(null, "player1");
     expect(result.ok).toBe(false);
-    expect(result.reason).toBe("No combat");
+    expect(result.reason).toBe("CCS.Notify.NoCombat");
   });
 });
 
@@ -120,5 +120,66 @@ describe("markUsedOncePerCombat", () => {
   it("returns false when combat is null", async () => {
     const result = await markUsedOncePerCombat(null, "actor1", "advUsage");
     expect(result).toBe(false);
+  });
+});
+
+describe("spendCinematicToken: rollback on partial failure", () => {
+  beforeEach(() => setupFoundryMocks());
+  afterEach(() => teardownFoundryMocks());
+
+  it("rolls back pool decrement if usage write fails", async () => {
+    let writeCount = 0;
+    const combat = {
+      _flags: {
+        cinematicPool: { enabled: true, size: 4, remaining: 3 },
+        poolUsage: {},
+      },
+      getFlag(_, key) { return this._flags[key]; },
+      async setFlag(_, key, value) {
+        writeCount++;
+        if (writeCount === 2) throw new Error("Permission denied"); // usage write fails
+        this._flags[key] = value;
+      },
+    };
+
+    const result = await spendCinematicToken(combat, "player1");
+    expect(result.ok).toBe(false);
+    expect(result.reason).toBe("CCS.Pool.PermissionDenied");
+    expect(combat._flags.cinematicPool.remaining).toBe(3); // token given back
+  });
+
+  it("succeeds when both writes succeed", async () => {
+    const combat = {
+      _flags: {
+        cinematicPool: { enabled: true, size: 4, remaining: 2 },
+        poolUsage: {},
+      },
+      getFlag(_, key) { return this._flags[key]; },
+      async setFlag(_, key, value) { this._flags[key] = value; },
+    };
+
+    const result = await spendCinematicToken(combat, "player1");
+    expect(result.ok).toBe(true);
+    expect(combat._flags.cinematicPool.remaining).toBe(1);
+    expect(combat._flags.poolUsage.player1).toBe(true);
+  });
+});
+
+describe("spendCinematicToken: simultaneous requests", () => {
+  it("counts every spend", async () => {
+    const combat = mockCombat({ cinematicPool: { enabled: true, size: 2, remaining: 2 }, poolUsage: {} });
+    const setFlag = combat.setFlag;
+    combat.setFlag = async function (...args) { await new Promise(r => setTimeout(r)); return setFlag.apply(this, args); };
+    const results = await Promise.all(["a", "b", "c"].map(id => spendCinematicToken(combat, id)));
+    expect(results.map(r => r.ok)).toEqual([true, true, false]);
+    expect(combat._flags.cinematicPool.remaining).toBe(0);
+    expect(combat._flags.poolUsage).toEqual({ a: true, b: true });
+  });
+
+  it("keeps working after a spend throws", async () => {
+    const broken = { getFlag() { throw new Error("boom"); } };
+    expect((await spendCinematicToken(broken, "a")).ok).toBe(false);
+    const combat = mockCombat({ cinematicPool: { enabled: true, size: 1, remaining: 1 } });
+    expect((await spendCinematicToken(combat, "a")).ok).toBe(true);
   });
 });
