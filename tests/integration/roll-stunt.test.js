@@ -157,11 +157,19 @@ describe("PF2e", () => {
 
   it("lets the setting skip the PF2e dialog for players only", async () => {
     env.settings.skipPlayerDialog = true;
-    await roll();
-    expect(attack.mock.calls[0][0].skipDialog).toBe(false);
+    game.user.settings = { showCheckDialogs: true };
+    const shift = async () => { await roll(); return attack.mock.calls.at(-1)[0].event?.shiftKey; };
+    expect(await shift()).toBeUndefined(); // GM
     game.user.isGM = false;
-    await roll();
-    expect(attack.mock.calls[1][0].skipDialog).toBe(true);
+    expect(await shift()).toBe(true);
+    game.user.settings.showCheckDialogs = false; // already skipped; Shift would bring it back
+    expect(await shift()).toBeUndefined();
+  });
+
+  it.each([[1, { value: 1 }], [2, null], [3, null]])("raises frightened %i to 2 at most", async (value, added) => {
+    target.itemTypes = { condition: [{ slug: "frightened", value }] };
+    expect(await new PF2eAdapter().applyCondition(target, "frightened", 2)).toBe(true);
+    expect(target.increaseCondition.mock.calls).toEqual(added ? [["frightened", added]] : []);
   });
 
   it("rolls the second of two weapons that share a slug", async () => {

@@ -10,10 +10,8 @@ export function registerUI() {
   Hooks.on(Number(game.release?.generation) >= 13 ? "renderChatMessageHTML" : "renderChatMessage", onRenderChatMessage);
   Hooks.on("renderCombatTracker", addPoolButton);
   Hooks.on("renderTokenHUD", addTokenHudButton);
-  Hooks.on("renderDialog", (_app, html) => hideStuntShims(html, "li"));
-  Hooks.on("renderApplication", (app, html) => {
-    if (/Statistic|Check|Attack|Dialog/i.test(app?.constructor?.name ?? "")) hideStuntShims(html, "li");
-  });
+  // PF2e's pre-roll dialog: one .dialog-row per modifier
+  Hooks.on("renderApplication", (_app, html) => hideStuntShims(html, ".dialog-row"));
 
   Hooks.once("ready", () => {
     const mod = game.modules.get(MODULE_ID);
@@ -38,7 +36,7 @@ export function onRenderChatMessage(_message, html) {
     if (game.user?.isGM) el.textContent = el.dataset.dc;
     else delete el.dataset.dc;
   }
-  hideStuntShims(html, ".dice-tooltip li, .dice-modifiers li");
+  hideStuntShims(html, ".tag"); // PF2e lists the modifiers of a roll as tags
 }
 
 function boltButton(tag, className) {

@@ -166,6 +166,11 @@ describe("choices", () => {
     expect(strikes.map(s => s.value)).toEqual(["longsword", "i2"]);
   });
 
+  it("leaves out weapons that are not in hand", () => {
+    const strikes = getStrikeChoicesPF2({ system: { actions: [{ slug: "bow", ready: false }, { slug: "fist", ready: true }] } });
+    expect(strikes.map(s => s.value)).toEqual(["fist"]);
+  });
+
   it("offers a spell attack to casters", () => {
     const [first] = getStrikeChoicesPF2({ getStatistic: () => ({ mod: 9 }) });
     expect(first).toEqual({ value: "__spell_attack__", label: "Spell Attack" });
@@ -231,13 +236,17 @@ describe("render hooks", () => {
 
   const message = () => fragment(`
     <div class="ccs-card"><span class="ccs-dc" data-dc="22">??</span></div>
-    <ul class="dice-tooltip"><li>Stunt (skill→strike: ath) +4</li><li>Stunt (defense map 22→AC 20) -2</li><li>Stunt (cool) +2</li></ul>`);
+    <div class="tags modifiers"><span class="tag">Stunt (skill→strike: ath) +4</span><span class="tag">Stunt (defense map 22→AC 20) -2</span><span class="tag">Stunt (cool) +2</span></div>`);
+
+  // Markup from PF2e's check-modifiers-dialog.hbs
+  const pf2eDialog = () => fragment(["Stunt (skill→strike: ath)", "Stunt (defense map 22→AC 20)", "Stunt (cool)"]
+    .map(label => `<div class="dialog-row"><span class="mod">${label}</span><span class="value">+2</span></div>`).join(""));
 
   it("shows the DC and every modifier to the GM", () => {
     const html = message();
     onRenderChatMessage({}, [html]); // v12 passes a jQuery object
     expect(html.querySelector(".ccs-dc").textContent).toBe("22");
-    expect(html.querySelectorAll("li")).toHaveLength(3);
+    expect(html.querySelectorAll(".tag")).toHaveLength(3);
   });
 
   it("hides the DC and the modifiers that reveal it from players", () => {
@@ -245,18 +254,15 @@ describe("render hooks", () => {
     const html = message();
     onRenderChatMessage({}, html);
     expect(html.querySelector(".ccs-dc").outerHTML).toBe('<span class="ccs-dc">??</span>');
-    expect([...html.querySelectorAll("li")].map(li => li.textContent)).toEqual(["Stunt (cool) +2"]);
+    expect([...html.querySelectorAll(".tag")].map(el => el.textContent)).toEqual(["Stunt (cool) +2"]);
   });
 
   it("also hides them in PF2e's roll dialog", async () => {
     registerUI();
     game.user.isGM = false;
-    const roll = message();
-    await Hooks.call("renderApplication", { constructor: { name: "CheckModifiersDialog" } }, [roll]);
-    expect(roll.querySelectorAll("li")).toHaveLength(1);
-    const other = message();
-    await Hooks.call("renderApplication", { constructor: { name: "ItemSheet" } }, [other]);
-    expect(other.querySelectorAll("li")).toHaveLength(3);
+    const dialog = pf2eDialog();
+    await Hooks.call("renderApplication", {}, [dialog]);
+    expect([...dialog.querySelectorAll(".mod")].map(el => el.textContent)).toEqual(["Stunt (cool)"]);
   });
 
   it.each([[12, "renderChatMessage"], [13, "renderChatMessageHTML"]])("on v%i listens to %s", (generation, name) => {

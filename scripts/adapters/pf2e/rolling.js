@@ -5,8 +5,15 @@ import { extractKeptD20 } from "../../dice.js";
 import { selectStrike, buildStuntModifiers, getSkillModifier, getStrikeAttackModifier } from "../../logic.js";
 import { getSpellAttackModPF2 } from "./dc.js";
 
-/** GMs always see the PF2e pre-roll dialog; the setting can skip it for players. */
-const skipDialog = () => !game.user?.isGM && !!game.settings.get(MODULE_ID, "skipPlayerDialog");
+/**
+ * PF2e takes no "skip dialog" option for strikes. It follows the user's own PF2e preference, and holding
+ * Shift reverses that. So to skip the dialog for a user who normally sees it, roll with a Shift-click.
+ */
+function skipDialogEvent() {
+  const skip = !game.user?.isGM && game.settings.get(MODULE_ID, "skipPlayerDialog");
+  if (!skip || game.user.settings?.showCheckDialogs === false) return null;
+  return new MouseEvent("click", { shiftKey: true });
+}
 
 function toPF2eModifiers(descriptors) {
   const Mod = game.pf2e?.Modifier ?? game.pf2e?.modifiers?.Modifier;
@@ -54,9 +61,10 @@ export async function rollAsStrike(ctx) {
     targetAC, mappedDC: Number.isFinite(ctx.dc) ? ctx.dc : null,
   }));
 
+  const event = skipDialogEvent();
   const r = await attackFn({
     createMessage: true,
-    skipDialog: skipDialog(),
+    ...(event && { event }),
     ...(ctx.rollTwice === "keep-higher" && { rollTwice: "keep-higher" }),
     ...(modifiers.length && { modifiers }),
   });

@@ -35,7 +35,9 @@ export async function applyConditionLocal(actor, slug, value = null) {
       return true;
     }
     if (value != null && typeof actor?.increaseCondition === "function") {
-      await actor.increaseCondition(s, { value });
+      // PF2e adds the value to the one already there, but the rules keep the higher of the two
+      const current = actor.itemTypes?.condition?.find(c => c.slug === s && !c.isLocked)?.value ?? 0;
+      if (value > current) await actor.increaseCondition(s, { value: value - current });
       return true;
     }
   } catch (e) {

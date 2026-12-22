@@ -142,3 +142,15 @@ describe("PF2e skill resolution edge cases", () => {
     expect(strike.slug).toBe("a");
   });
 });
+
+describe("selectStrike: skill stunts are rolled with a melee attack", () => {
+  // A ranged attack would be refused when the target is out of range
+  it.each([
+    ["a weapon", { system: { range: 60 } }],
+    ["an NPC attack", { system: { range: { increment: 30, max: null } } }],
+    ["a document", { isRanged: true, system: {} }],
+  ])("skips %s with a range", (_name, item) => {
+    const strikes = [{ slug: "bow", item }, { slug: "sword", item: { system: { range: null } } }];
+    expect(selectStrike(strikes, "skill", "ath").strike.slug).toBe("sword");
+  });
+});

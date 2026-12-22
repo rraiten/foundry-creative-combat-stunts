@@ -38,7 +38,7 @@
   "CCS.Setting.Pf2eAdvantageOnce.Name": "PF2e: Allow once-per-combat Advantage instead of +2",
   "CCS.Setting.Pf2eAdvantageOnce.Hint": "PF2e only. Players may declare roll-twice-keep-higher once per combat instead of a +2 Cool bonus.",
   "CCS.Setting.SkipPlayerDialog.Name": "Stunt: Skip PF2e pre-roll dialog for players",
-  "CCS.Setting.SkipPlayerDialog.Hint": "When enabled, players will NOT see the PF2e pre-roll dialog for stunt rolls. GMs always see it.",
+  "CCS.Setting.SkipPlayerDialog.Hint": "When enabled, players will NOT see the PF2e pre-roll dialog for stunt rolls. GMs keep their own PF2e setting.",
   "CCS.Setting.WeaknessTemplatesMenu.Name": "Weakness Templates (CCS)",
   "CCS.Setting.WeaknessTemplatesMenu.Label": "Manage Templates",
   "CCS.Setting.WeaknessTemplatesMenu.Hint": "Reusable weaknesses you can import into actors.",
