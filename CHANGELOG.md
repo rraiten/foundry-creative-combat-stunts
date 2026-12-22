@@ -5,7 +5,7 @@ Format: **Added / Changed / Fixed / Removed**
 
 ---
 
-## [Unreleased]
+## [0.7.0] – 2026-12-22
 ### Added
 - The stunt dialog follows your target as it changes, and says so when nothing is targeted.
 - The chat card shows the Flavor and Challenge adjustments.
@@ -25,6 +25,11 @@ Format: **Added / Changed / Fixed / Removed**
 - The list of strikes never appeared when "Attack" was chosen, so the first one was always rolled.
 - PF2e: choosing the second of two weapons with the same base type rolled the first.
 - PF2e: skill stunts against a target without an AC always failed.
+- PF2e: "Skip dialog for players" had no effect on current system versions.
+- PF2e: applying a valued condition, e.g. `frightened:2`, added to the existing value instead of keeping the higher one.
+- PF2e: skill stunts could pick a ranged attack and be refused as out of range.
+- PF2e: weapons that are not in hand are no longer offered.
+- PF2e: the internal modifiers of skill stunts were still shown in the roll dialog and chat.
 - Stunts now use the current target at the moment of the roll.
 - A new pool larger than 4 started with only 4 tokens.
 - Saving the pool settings could give back tokens spent while the window was open.

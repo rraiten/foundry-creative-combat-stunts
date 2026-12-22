@@ -24,7 +24,8 @@ export function getSkillChoices(actor, sysId) {
 export function getStrikeChoicesPF2(actor) {
   const raw = actor.system?.actions ?? actor.system?.strikes ?? [];
   const seen = new Set();
-  const strikes = (Array.isArray(raw) ? raw : []).map(s => {
+  // Weapons that are not in hand are listed by PF2e too, marked as not ready
+  const strikes = (Array.isArray(raw) ? raw : []).filter(s => s?.ready !== false).map(s => {
     // Two weapons can share a slug (a plain and a runed longsword); tell the second apart by its id
     const keys = [s?.slug, s?.item?.slug, s?.item?.id, s?.label, s?.item?.name]
       .filter(Boolean).map(k => String(k).toLowerCase());

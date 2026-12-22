@@ -122,6 +122,12 @@ export function findSkill(skills, key) {
   return null;
 }
 
+/** Weapons store their range as a number, NPC attacks as an object. */
+function isRangedStrike(strike) {
+  const range = strike?.item?.system?.range;
+  return strike?.item?.isRanged ?? !!(range?.value ?? range?.increment ?? range?.max ?? (typeof range === "number" && range));
+}
+
 /**
  * Select a strike from the strikes array based on rollKind and rollKey.
  * Returns { strike, isSpellAttack }.
@@ -150,7 +156,7 @@ export function selectStrike(strikes, rollKind, rollKey) {
   // fallback: unarmed → melee → first
   strike = strike ||
     strikes.find(s => s?.item?.system?.traits?.value?.includes?.("unarmed")) ||
-    strikes.find(s => (s?.item?.system?.range?.value ?? null) == null) ||
+    strikes.find(s => !isRangedStrike(s)) ||
     strikes[0] || null;
 
   return { strike, isSpellAttack };
