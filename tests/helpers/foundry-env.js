@@ -55,6 +55,7 @@ export function withFlags(flags = {}, extra = {}) {
     flags,
     getFlag: (_module, key) => flags[key],
     setFlag: vi.fn(async (_module, key, value) => { flags[key] = structuredClone(value); }),
+    unsetFlag: vi.fn(async (_module, key) => { delete flags[key]; }),
     ...extra,
   };
 }
@@ -76,6 +77,8 @@ export function installFoundry({ system = "pf2e", version = "7.9.1", isGM = true
   };
   globalThis.ui = { notifications: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } };
   globalThis.CONFIG = { statusEffects: [{ id: "prone" }, { id: "blinded" }] };
+  // Every d4 comes up 3
+  globalThis.Roll = class { constructor(f) { this.formula = f; } async evaluate() { this.total = 3; return this; } };
   globalThis.ChatMessage = { create: vi.fn(), getSpeaker: () => ({}) };
   const user = { id: isGM ? "gm" : "player", isGM, targets: new Set(), character: null };
   globalThis.game = {
@@ -101,7 +104,7 @@ export function installFoundry({ system = "pf2e", version = "7.9.1", isGM = true
 }
 
 export function uninstallFoundry() {
-  for (const k of ["Hooks", "foundry", "ui", "CONFIG", "ChatMessage", "game", "fromUuid", "canvas"]) delete globalThis[k];
+  for (const k of ["Hooks", "foundry", "ui", "CONFIG", "ChatMessage", "Roll", "game", "fromUuid", "canvas"]) delete globalThis[k];
 }
 
 export const flush = () => new Promise(r => setTimeout(r));

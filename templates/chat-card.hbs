@@ -6,6 +6,7 @@
   <p>{{localize "CCS.Outcome.Outcome"}} <b>{{#if degreeKey}}{{localize degreeKey}}{{else}}—{{/if}}</b>
     {{#if coolText}} • {{localize "CCS.UI.Flavor"}} {{coolText}}{{/if}}
     {{#if challengeText}} • {{localize "CCS.UI.Challenge"}} {{challengeText}}{{/if}}
+    {{#if farFetched}} • <i>{{localize "CCS.Outcome.FarFetched"}}</i>{{/if}}
     {{#if tacticalRisk}} • <i>{{localize "CCS.Outcome.TacticalRisk"}}</i>{{/if}}
     {{#if triggerLabel}} • {{localize "CCS.Outcome.Trigger"}} <b>{{triggerLabel}}</b>{{/if}}
     {{#if advantageUsed}} • 🎲 {{localize "CCS.Outcome.AdvantageUsed"}}{{/if}}

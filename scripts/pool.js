@@ -1,6 +1,6 @@
 // Cinematic pool and once-per-combat tracking. Failure reasons are localization keys.
 
-import { MODULE_ID, FLAGS } from "./constants.js";
+import { MODULE_ID, FLAGS, DEFAULT_POOL } from "./constants.js";
 import { validatePoolSpend } from "./logic.js";
 
 const DENIED = { ok: false, reason: "CCS.Pool.PermissionDenied" };
@@ -48,6 +48,14 @@ async function spendNow(combat, actorId) {
     return DENIED;
   }
   return { ok: true };
+}
+
+/** Give back every token and let everyone use the pool again. */
+export async function refillPool(combat) {
+  const pool = combat.getFlag(MODULE_ID, FLAGS.POOL) ?? DEFAULT_POOL;
+  // setFlag merges objects, so writing {} would leave the old entries in place
+  await combat.unsetFlag(MODULE_ID, FLAGS.POOL_USAGE);
+  await combat.setFlag(MODULE_ID, FLAGS.POOL, { ...pool, remaining: pool.size });
 }
 
 let lastSpend = Promise.resolve();

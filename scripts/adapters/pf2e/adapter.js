@@ -1,7 +1,7 @@
 // PF2e system adapter
 
 import { SKILL_TO_DEF } from "../../constants.js";
-import { parseCoolTier, computeDegree, normalizeSkillKey, findSkill, buildRollLabel } from "../../logic.js";
+import { backfires, parseCoolTier, computeDegree, normalizeSkillKey, findSkill, buildRollLabel } from "../../logic.js";
 import { chooseRiderDialog } from "../../ui/dialogs.js";
 import { actorHasWeaknesses, applyActorWeaknesses } from "../../weakness/logic.js";
 import { getLevelBasedDC, getDefenseDC } from "./dc.js";
@@ -69,15 +69,16 @@ export class PF2eAdapter {
     return computeDegree(total, dc, d20);
   }
 
-  async applyOutcome({ actor, target, ctx, degree, tacticalRisk }) {
-    if (!tacticalRisk) return { degree };
+  async applyOutcome({ actor, target, ctx, degree }) {
     if (degree === 0) return { degree }; // critical failure: draw a stunt card
 
-    if (degree === 1) {
+    if (backfires(ctx, degree)) {
       const rider = await chooseRiderDialog("failure");
       const ok = await applyConfiguredEffect(actor, rider ?? "prone");
       return { selfEffect: ok ? (rider ?? "prone (default)") : null, degree };
     }
+
+    if (!ctx.tacticalRisk || degree < 2) return { degree };
 
     // Success. A critical success draws a stunt card in place of the rider,
     // but triggers and weaknesses still apply.

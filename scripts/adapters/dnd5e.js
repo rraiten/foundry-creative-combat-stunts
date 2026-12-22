@@ -1,5 +1,5 @@
 // D&D 5e system adapter
-import { compute5eDegree, buildRollLabel, parseCoolTier } from "../logic.js";
+import { backfires, compute5eDegree, buildRollLabel, parseCoolTier } from "../logic.js";
 import { extractKeptD20 } from "../dice.js";
 import { applyStatus5eLocal } from "./dnd5e-status.js";
 import { requestGM } from "../socket.js";
@@ -62,7 +62,6 @@ export class DnD5eAdapter {
       dc,
       rollMode: "normal",
       rollTwice: null,
-      coolBonus: 0,
       trigger: null,
       challengeAdj: Number(options?.challengeAdj) || 0,
       traits: [
@@ -73,11 +72,15 @@ export class DnD5eAdapter {
   }
 
   async applyPreRollAdjustments(ctx, { coolTier, chooseAdvNow }) {
-    ctx.coolBonus = parseCoolTier(coolTier);
-    if (chooseAdvNow) { // Advantage replaces the flavor bonus
+    // Flavor uses 5e's own bonuses: a d4 as Guidance gives, or Advantage
+    const tier = parseCoolTier(coolTier);
+    if (tier === 2 || chooseAdvNow) {
       ctx.rollMode = "advantage";
       ctx.rollTwice = "keep-higher";
-      ctx.coolBonus = 0;
+      ctx.flavorText = game.i18n.localize("CCS.UI.Advantage");
+    } else if (tier === 1) {
+      ctx.flavorDie = true;
+      ctx.flavorText = "+1d4";
     }
     return ctx;
   }
@@ -111,17 +114,23 @@ export class DnD5eAdapter {
     roll = Array.isArray(roll) ? roll[0] : roll; // dnd5e 4.1+ returns an array
     if (!roll) return null; // cancelled
 
-    const baseTotal = Number(roll?.total ?? 0);
-    const riskPenalty = ctx.tacticalRisk ? -2 : 0;
-    const challengeAdj = Number(ctx.challengeAdj ?? 0);
-    const total = baseTotal + Number(ctx.coolBonus ?? 0) + riskPenalty + challengeAdj;
-    let formula = roll?.formula ?? "d20";
-    if (ctx.coolBonus) formula += ` + ${ctx.coolBonus} (Cool)`;
-    if (riskPenalty) formula += ` - 2 (Risk)`;
-    if (challengeAdj > 0) formula += ` + ${challengeAdj} (Challenge)`;
-    if (challengeAdj < 0) formula += ` - ${Math.abs(challengeAdj)} (Challenge)`;
+    let total = Number(roll.total ?? 0);
+    let formula = roll.formula ?? "d20";
+    const extraRolls = [];
+    const addD4 = async (sign, label) => {
+      const die = await new Roll("1d4").evaluate();
+      extraRolls.push(die);
+      total += sign * die.total;
+      formula += ` ${sign > 0 ? "+" : "-"} 1d4 [${die.total}] (${label})`;
+    };
+    if (ctx.flavorDie) await addD4(1, "Cool");
+    if (ctx.tacticalRisk) await addD4(-1, "Risk"); // as Bane does
 
-    return { total, formula, roll, _ccsD20: extractKeptD20({ roll }) ?? undefined };
+    const challengeAdj = Number(ctx.challengeAdj ?? 0);
+    total += challengeAdj;
+    if (challengeAdj) formula += ` ${challengeAdj > 0 ? "+" : "-"} ${Math.abs(challengeAdj)} (Challenge)`;
+
+    return { total, formula, roll, extraRolls, _ccsD20: extractKeptD20({ roll }) ?? undefined };
   }
 
   async degreeOfSuccess(result, ctx) {
@@ -129,10 +138,9 @@ export class DnD5eAdapter {
     return compute5eDegree(result.total, Number(ctx?.dc ?? 12), extractKeptD20(result));
   }
 
-  async applyOutcome({ actor, target, ctx, degree, tacticalRisk }) {
-    if (!tacticalRisk) return { degree };
+  async applyOutcome({ actor, target, ctx, degree }) {
     if (degree >= 2) {
-      if (!target) return { degree };
+      if (!ctx.tacticalRisk || !target) return { degree };
       ui.notifications?.info(game.i18n.format("CCS.Notify.OffBalance", { target: target.name }));
       const texts = ["Off-balance (CCS)"];
       if (actorHasWeaknesses(target)) {
@@ -141,11 +149,13 @@ export class DnD5eAdapter {
         texts.push(...wr.texts);
       }
       return { targetEffect: texts, degree };
-    } else {
+    }
+    if (backfires(ctx, degree)) {
       ui.notifications?.warn(game.i18n.format("CCS.Notify.FallProne", { actor: actor?.name ?? "Actor" }));
       const ok = await this.applyCondition(actor, "prone");
       return { selfEffect: ok ? "Prone (CCS)" : null, degree };
     }
+    return { degree };
   }
 
   async applyCondition(actor, slug) {

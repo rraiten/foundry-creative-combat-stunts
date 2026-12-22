@@ -175,6 +175,31 @@ describe("PF2e", () => {
     expect(card()).toContain("+1 Longsword");
   });
 
+  describe("far-fetched", () => {
+    it("gets no flavor bonus or Advantage, and does not use Advantage up", async () => {
+      attack.mockResolvedValue(d20(15, 25, { degreeOfSuccess: 2 }));
+      await roll({ plausible: false, coolTier: 2, chooseAdvNow: true });
+      expect(attack.mock.calls[0][0].rollTwice).toBeUndefined();
+      expect(attack.mock.calls[0][0].modifiers.map(m => m.label)).not.toContain("Stunt (cool)");
+      expect(combat.flags.advUsage).toEqual({});
+      expect(card()).toContain("Outcome: Success • Far-fetched");
+    });
+
+    it("backfires on a failure without Tactical Risk", async () => {
+      const done = roll({ plausible: false });
+      await flush();
+      await env.dialogs[0].press("default");
+      await done;
+      expect(actor.toggleCondition).toHaveBeenCalledWith("prone", { active: true });
+    });
+
+    it("is not assumed when a macro says nothing", async () => {
+      await roll({ plausible: undefined, coolTier: 2 });
+      expect(env.dialogs).toHaveLength(0);
+      expect(card()).toContain("Flavor +2");
+    });
+  });
+
   it("needs a target", async () => {
     await ccf.rollStunt({ actor, target: null, options: { plausible: true } });
     expect(warnings()[0]).toMatch(/target/);
@@ -203,15 +228,37 @@ describe("D&D 5e", () => {
   });
   const roll = (options, target = null) => ccf.rollStunt({ actor, target, options: { rollKind: "skill", rollKey: "slt", plausible: true, ...options } });
 
+  it("gives Advantage for a So Cool stunt", async () => {
+    await roll({ coolTier: 2 });
+    expect(actor.rollSkill.mock.calls[0][0]).toEqual({ skill: "slt", advantage: true });
+    expect(card()).toContain("Flavor Advantage");
+    expect(card()).not.toContain("1d4");
+  });
+
+  it("subtracts a d4 for Tactical Risk", async () => {
+    await roll({ tacticalRisk: true });
+    expect(card()).toContain("1d20 - 1d4 [3] (Risk) 11");
+    expect(actor.toggleStatusEffect).toHaveBeenCalledWith("prone", { active: true }); // 11 misses DC 12
+  });
+
+  it("makes a far-fetched failure backfire, but not a plausible one", async () => {
+    actor.rollSkill.mockResolvedValue([d20(3, 7)]);
+    await roll({ coolTier: 2 });
+    expect(actor.toggleStatusEffect).not.toHaveBeenCalled();
+    await roll({ coolTier: 2, plausible: false });
+    expect(actor.rollSkill.mock.calls[1][0]).toEqual({ skill: "slt" });
+    expect(actor.toggleStatusEffect).toHaveBeenCalledWith("prone", { active: true });
+  });
+
   it("shows its own roll, with every adjustment in the formula", async () => {
-    await roll({ coolTier: 2, challengeAdj: 2 });
+    await roll({ coolTier: 1, challengeAdj: 2 });
     expect(card()).toContain("Sleight of Hand");
-    expect(card()).toContain("1d20 + 2 (Cool) + 2 (Challenge) 18");
-    expect(ChatMessage.create.mock.calls[0][0].rolls).toHaveLength(1);
+    expect(card()).toContain("1d20 + 1d4 [3] (Cool) + 2 (Challenge) 19");
+    expect(ChatMessage.create.mock.calls[0][0].rolls).toHaveLength(2);
   });
 
   it("does not claim to affect a target that is not there", async () => {
-    await roll({ coolTier: 2, tacticalRisk: true });
+    await roll({ coolTier: 1, tacticalRisk: true });
     expect(card()).toContain("Outcome: Success");
     expect(card()).not.toContain("Applied to Target");
     expect(card()).not.toContain(" vs vs");

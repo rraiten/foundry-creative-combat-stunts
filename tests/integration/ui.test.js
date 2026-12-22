@@ -101,6 +101,22 @@ describe("stunt dialog", () => {
     expect(env.hooks.size).toBe(0);
   });
 
+  it("explains a far-fetched stunt and turns Flavor off", async () => {
+    const { field, row } = await open();
+    expect(row("far-fetched").style.display).toBe("none");
+    field("plausible").checked = false;
+    field("plausible").dispatchEvent(new Event("change"));
+    expect(row("far-fetched").style.display).toBe("");
+    expect(field("cool").disabled).toBe(true);
+  });
+
+  it.each([["pf2e", "So Cool (+2)", "(−2)"], ["dnd5e", "So Cool (Advantage)", "(−1d4)"]])("%s shows its own bonuses", async (system, cool, risk) => {
+    setup({ system });
+    const { dlg } = await open();
+    expect(dlg.element.textContent).toContain(cool);
+    expect(dlg.element.textContent).toContain(risk);
+  });
+
   it("lists the target's triggers", async () => {
     target(withFlags({ weaknessTriggers: [{ id: "t1", label: "Cracked Core" }] }, { name: "Golem" }));
     const { field } = await open();
@@ -181,9 +197,12 @@ describe("pool dialog", () => {
     expect(combat.flags.cinematicPool.remaining).toBe(2);
   });
 
-  it("refills", async () => {
+  it("gives a second wind: full pool, everyone can spend again, and players are told", async () => {
     combat.flags.cinematicPool = { enabled: true, size: 4, remaining: 0 };
-    await (await open()).press("reset");
+    combat.flags.poolUsage = { a1: true };
+    await (await open()).press("secondWind");
+    expect(combat.flags.poolUsage).toBeUndefined();
+    expect(ChatMessage.create.mock.calls[0][0].content).toContain("Second wind!");
     expect(combat.flags.cinematicPool).toEqual({ enabled: true, size: 4, remaining: 4 });
   });
 
@@ -191,7 +210,7 @@ describe("pool dialog", () => {
     const dlg = await open();
     game.combats.get = () => undefined;
     await dlg.press("save");
-    await dlg.press("reset");
+    await dlg.press("secondWind");
     expect(combat.setFlag).not.toHaveBeenCalled();
     expect(ui.notifications.info).not.toHaveBeenCalled();
   });

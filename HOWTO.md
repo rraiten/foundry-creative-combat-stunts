@@ -65,6 +65,20 @@ The module ships with a few examples so the manager is never empty:
 
 ---
 
+## 6. Stunt Options at the Table
+
+| Option | PF2e | D&D 5e |
+|--------|------|--------|
+| Flavor: Nice | +1 circumstance | +1d4 |
+| Flavor: So Cool | +2, or Advantage once per combat | Advantage |
+| Tactical Risk | −2; success adds an effect to the target, failure one to you | −1d4; same |
+| Plausible? unticked (far-fetched) | No Flavor bonus; a failure backfires on you | Same |
+
+- **Cinematic Pool:** each character may spend one token per encounter for +1 degree.
+- **Second Wind** (in the pool window): refills the pool and lets everyone spend again. Good for a boss's second phase.
+
+---
+
 ## Notes
 - Weaknesses are **actor-specific**: if an NPC doesn’t have them, nothing is checked.  
 - Templates are **global**: define once, reuse everywhere.  

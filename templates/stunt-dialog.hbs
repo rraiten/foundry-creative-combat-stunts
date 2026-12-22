@@ -5,14 +5,15 @@
       <input type="checkbox" name="plausible" checked/> {{localize "CCS.UI.Plausible"}}
     </label>
   </div>
+  <p class="ccs-row-far-fetched" style="display:none"><i>{{localize "CCS.UI.FarFetchedHint"}}</i></p>
 
   <hr/>
   <div class="form-group">
     <label>{{localize "CCS.UI.Flavor"}}</label>
     <select name="cool">
       <option value="none">{{localize "CCS.UI.FlavorNormal"}}</option>
-      <option value="light">{{localize "CCS.UI.FlavorNice"}}</option>
-      <option value="full">{{localize "CCS.UI.FlavorSoCool"}}</option>
+      <option value="light">{{#if isPF2}}{{localize "CCS.UI.FlavorNice"}}{{else}}{{localize "CCS.UI.FlavorNice5e"}}{{/if}}</option>
+      <option value="full">{{#if isPF2}}{{localize "CCS.UI.FlavorSoCool"}}{{else}}{{localize "CCS.UI.FlavorSoCool5e"}}{{/if}}</option>
     </select>
   </div>
   {{#if showAdvantage}}
@@ -27,7 +28,7 @@
   <hr/>
   <div class="form-group">
     <label title="{{localize "CCS.UI.TacticalRiskTooltip"}}">
-      <input type="checkbox" name="risk"/> {{localize "CCS.UI.TacticalRisk"}}
+      <input type="checkbox" name="risk"/> {{localize "CCS.UI.TacticalRisk"}} ({{#if isPF2}}−2{{else}}−1d4{{/if}})
     </label>
   </div>
 

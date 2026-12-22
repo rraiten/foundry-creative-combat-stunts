@@ -1,5 +1,6 @@
 import { MODULE_ID, FLAGS, DEFAULT_POOL, MAX_POOL_SIZE } from "../constants.js";
 import { resizePool } from "../logic.js";
+import { refillPool } from "../pool.js";
 import { openSimpleDialogV2 } from "./dialogs.js";
 
 let openDialog = null;
@@ -14,28 +15,27 @@ export function openPoolConfig() {
 
   // Read again whenever it is needed: players can spend tokens while this dialog is open
   const readPool = () => combat.getFlag(MODULE_ID, FLAGS.POOL) ?? DEFAULT_POOL;
-  const writePool = async (pool) => {
-    if (!game.combats.get(combat.id)) { // ended while the dialog was open
-      ui.notifications?.warn(game.i18n.localize("CCS.Notify.NoCombat"));
-      return false;
-    }
-    await combat.setFlag(MODULE_ID, FLAGS.POOL, pool);
-    return true;
+  const stillFighting = () => {
+    if (game.combats.get(combat.id)) return true;
+    ui.notifications?.warn(game.i18n.localize("CCS.Notify.NoCombat")); // ended while the dialog was open
+    return false;
   };
 
   const save = async () => {
+    if (!stillFighting()) return;
     const field = (name) => dlg.element.querySelector(`[name="${name}"]`);
     const pool = resizePool(readPool(), { enabled: field("enabled").checked, size: field("size").value });
-    if (!(await writePool(pool))) return;
+    await combat.setFlag(MODULE_ID, FLAGS.POOL, pool);
     ui.notifications?.info(pool.enabled
       ? game.i18n.format("CCS.Notify.PoolEnabled", pool)
       : game.i18n.localize("CCS.Notify.PoolDisabled"));
   };
-  const reset = async () => {
-    const pool = readPool();
-    if (await writePool({ ...pool, remaining: pool.size })) {
-      ui.notifications?.info(game.i18n.localize("CCS.Notify.PoolReset"));
-    }
+  const secondWind = async () => {
+    if (!stillFighting()) return;
+    await refillPool(combat);
+    // Tell the players too, unless they do not know about the pool yet
+    if (readPool().enabled) await ChatMessage.create({ content: game.i18n.localize("CCS.UI.SecondWindMessage") });
+    else ui.notifications?.info(game.i18n.localize("CCS.Notify.PoolReset"));
   };
 
   const t = (key) => game.i18n.localize(key);
@@ -51,10 +51,11 @@ export function openPoolConfig() {
       </div>
       <p>${game.i18n.format("CCS.UI.PoolRemaining", pool)}</p>
       <p>${t("CCS.UI.PoolDescription")}</p>
+      <p>${t("CCS.UI.SecondWindDescription")}</p>
     `,
     buttons: [
       { action: "save", label: t("CCS.UI.Save"), default: true, callback: save },
-      { action: "reset", label: t("CCS.UI.ResetRemaining"), callback: reset },
+      { action: "secondWind", label: t("CCS.UI.SecondWind"), callback: secondWind },
       { action: "cancel", label: t("CCS.UI.Close") },
     ],
   });

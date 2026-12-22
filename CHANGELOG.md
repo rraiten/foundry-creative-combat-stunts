@@ -13,6 +13,9 @@ Format: **Added / Changed / Fixed / Removed**
 - Weaknesses can name an attack or skill as it appears on the sheet, e.g. `longsword` or `persuasion` on D&D 5e.
 
 ### Changed
+- Unticking "Plausible?" now makes a stunt far-fetched: no Flavor bonus or Advantage, and a failure backfires on you even without Tactical Risk.
+- D&D 5e: Flavor gives +1d4 (Nice) or Advantage (So Cool) instead of +1/+2, and Tactical Risk costs 1d4 instead of 2.
+- "Reset Remaining" is now **Second Wind**: it refills the pool, lets everyone spend again, and announces it in chat.
 - Flavor and Tactical Risk show their bonus or penalty in the dialog.
 - Advantage and the pool are greyed out once a character has used them. Advantage is only offered during combat.
 - The rider prompt says who is affected, and its second button names the default it applies.

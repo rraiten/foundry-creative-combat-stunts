@@ -53,6 +53,7 @@ function buildDialogData(actor, target) {
   if (strikes.length) rollSources.push({ value: "attack", label: game.i18n.localize("CCS.UI.AttackStrike") });
 
   return {
+    isPF2: isPF2(),
     targetText: targetText(target),
     showAdvantage: isPF2() && !!combat && game.settings.get(MODULE_ID, "pf2eAdvantageOnce"),
     canUseAdvantage: canUseOncePerCombat(combat, actor.id, FLAGS.ADV_USAGE),
@@ -89,6 +90,7 @@ export function readStuntForm(root) {
 
 /** Show only the rows that apply to the current choices. */
 export function wireRowVisibility(root) {
+  const plausible = root.querySelector('[name="plausible"]');
   const cool = root.querySelector('[name="cool"]');
   const rollKind = root.querySelector('[name="rollKind"]');
   const show = (selector, visible) => {
@@ -96,12 +98,13 @@ export function wireRowVisibility(root) {
     if (row) row.style.display = visible ? "" : "none";
   };
   const update = () => {
-    show(".ccs-row-advantage", cool.value === "full");
+    cool.disabled = !plausible.checked;
+    show(".ccs-row-far-fetched", !plausible.checked);
+    show(".ccs-row-advantage", plausible.checked && cool.value === "full");
     show(".ccs-row-skill", rollKind.value === "skill");
     show(".ccs-row-attack", rollKind.value === "attack");
   };
-  cool.addEventListener("change", update);
-  rollKind.addEventListener("change", update);
+  for (const el of [plausible, cool, rollKind]) el.addEventListener("change", update);
   update();
 }
 

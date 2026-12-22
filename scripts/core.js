@@ -1,5 +1,5 @@
 import { MODULE_ID, FLAGS } from "./constants.js";
-import { parseCoolTier, clampDegree, buildChatCardData } from "./logic.js";
+import { clampDegree, buildChatCardData } from "./logic.js";
 import { renderTemplateCompat, isPF2 } from "./compat.js";
 import { canReachGM, requestGM } from "./socket.js";
 import { canUseOncePerCombat, checkPoolSpend, markUsedOncePerCombat, spendCinematicToken } from "./pool.js";
@@ -61,18 +61,20 @@ export class CCF {
 
     const { coolTier, tacticalRisk, plausible, chooseAdvNow, spendPoolNow, triggerId } = options ?? {};
     const combat = game.combat;
-    if (!plausible && parseCoolTier(coolTier) === 0) warn("CCS.Notify.NotPlausible");
+    // Far-fetched stunts get no flavor bonus and backfire on a failure. Macros that say nothing are plausible.
+    const farFetched = plausible === false;
 
     try {
-      const withAdvantage = reserve(chooseAdvNow, () => advantageAvailable(combat, actor));
+      const withAdvantage = reserve(chooseAdvNow && !farFetched, () => advantageAvailable(combat, actor));
       const withPool = reserve(spendPoolNow, () => poolAvailable(combat, actor));
 
       const ctx = await this.adapter.buildContext({ actor, target, options });
       ctx.tacticalRisk = !!tacticalRisk;
+      ctx.farFetched = farFetched;
       if (triggerId && target) {
         ctx.trigger = (target.getFlag(MODULE_ID, FLAGS.TRIGGERS) ?? []).find(t => t.id === triggerId) ?? null;
       }
-      await this.adapter.applyPreRollAdjustments(ctx, { coolTier, chooseAdvNow: withAdvantage });
+      await this.adapter.applyPreRollAdjustments(ctx, { coolTier: farFetched ? 0 : coolTier, chooseAdvNow: withAdvantage });
 
       const result = await this.adapter.roll(ctx);
       if (!result) return; // cancelled, or the adapter already said what went wrong
@@ -83,7 +85,7 @@ export class CCF {
       let degree = await this.adapter.degreeOfSuccess(result, ctx);
       if (poolSpent) degree = clampDegree(degree, 1);
 
-      const applied = await this.adapter.applyOutcome({ actor, target, ctx, degree, tacticalRisk: ctx.tacticalRisk });
+      const applied = await this.adapter.applyOutcome({ actor, target, ctx, degree });
       // Weaknesses can bump the degree further
       await this.postChat({ actor, target, ctx, result, applied, degree: applied?.degree ?? degree, poolSpent, advUsed });
     } catch (e) {
@@ -107,7 +109,7 @@ export class CCF {
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor }),
       content,
-      ...(showRoll && result.roll && { rolls: [result.roll] }),
+      ...(showRoll && result.roll && { rolls: [result.roll, ...(result.extraRolls ?? [])] }),
     });
   }
 }

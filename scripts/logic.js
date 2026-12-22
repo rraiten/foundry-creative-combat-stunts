@@ -34,6 +34,9 @@ export function compute5eDegree(total, dc, nat) {
   return total >= dc ? 2 : 1;
 }
 
+/** A failed stunt hits the roller if it was risky or far-fetched. */
+export const backfires = (ctx, degree) => degree < 2 && !!(ctx?.tacticalRisk || ctx?.farFetched);
+
 /**
  * Clamp a degree after applying a bump (+/-), keeping it in [0, 3].
  */
@@ -234,9 +237,10 @@ export function buildChatCardData({ degree, ctx, applied, poolSpent, advUsed }) 
     actionName: ctx?.rollLabel ?? (ctx?.rollKey ? String(ctx.rollKey).toUpperCase() : "Skill"),
     dc: isAttack ? (ctx?._dcStrike ?? ctx?.dc) : ctx?.dc,
     degreeKey: DEGREE_KEYS[degree] ?? null,
-    coolText: cool ? signed(cool) : null,
+    coolText: ctx?.flavorText ?? (cool ? signed(cool) : null),
     challengeText: challenge ? signed(challenge) : null,
     tacticalRisk: !!ctx?.tacticalRisk,
+    farFetched: !!ctx?.farFetched,
     triggerLabel: ctx?.trigger?.label || null,
     poolSpent: !!poolSpent,
     advantageUsed: !!advUsed && ctx?.rollTwice === "keep-higher",
